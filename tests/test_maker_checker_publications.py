@@ -225,18 +225,29 @@ class MakerCheckerPublications(unittest.TestCase):
         self.assertIn("Konstantinou", read(STUDY_2, "agents.md"))
         self.assertIn("Konstantinou", read(ESSAY, "agents.md"))
 
-    def test_service_worker_and_cache_headers_prevent_stale_theme(self):
-        root = BLOG.parent
-        sw = (root / "sw.js").read_text()
-        self.assertNotIn("VERSION = 'v1'", sw)
-        self.assertNotIn("caches.match(", sw)
-        self.assertIn("PRECACHE_ASSETS", sw)
-        precache_pages = re.search(r"PRECACHE_PAGES\s*=\s*\[(.*?)\]", sw, re.S)[1]
-        self.assertNotIn(".css", precache_pages)
-        self.assertNotIn(".js", precache_pages)
-        htaccess = (root / ".htaccess").read_text()
-        self.assertIn('<FilesMatch "\\.(html|css|js|md)$">', htaccess)
-        self.assertIn('Header set Cache-Control "no-cache"', htaccess)
+    def test_apache_revalidates_worker_pages_and_theme_files(self):
+        htaccess = (BLOG.parent / ".htaccess").read_text()
+        with_comment = htaccess.replace(
+            '<Files "sw.js">\n',
+            '<Files "sw.js">\n# Revalidate the worker on each visit.\n',
+            1,
+        )
+        for config in (htaccess, with_comment):
+            for directive, argument in (("Files", "sw.js"), ("FilesMatch", r"\.(html|css|js|md)$")):
+                with self.subTest(rule=directive, with_comment=config != htaccess):
+                    pattern = re.escape(argument)
+                    section = re.search(
+                        rf'^[ \t]*<{directive}[ \t]+(?:{pattern}|"{pattern}")[ \t]*>[ \t]*$'
+                        rf'.*?^[ \t]*</{directive}[ \t]*>',
+                        config,
+                        re.IGNORECASE | re.MULTILINE | re.DOTALL,
+                    )
+                    self.assertIsNotNone(section)
+                    self.assertRegex(
+                        section[0],
+                        r'(?im)^[ \t]*Header[ \t]+set[ \t]+(?:"Cache-Control"|Cache-Control)'
+                        r'[ \t]+(?:"no-cache"|no-cache)[ \t]*$',
+                    )
 
 
 if __name__ == "__main__":

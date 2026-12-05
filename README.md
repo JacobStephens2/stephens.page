@@ -114,12 +114,13 @@ access; the default check also covers the fallback fonts offline.
 ### Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and push to `main`, using
-the runner's own PHP CLI and Python 3:
+the runner's own PHP CLI, Python 3, and Node:
 
 ```bash
 git ls-files -z -- '*.php' | xargs -0 -n1 php -l
 for suite in tests/test_*.php; do php "$suite"; done
 python3 -m unittest discover --start-directory tests --pattern 'test_*.py'
+node --test tests/test_offline_support.cjs
 (cd blog/from-machine-code-to-ai-the-same-hello-world/server && python3 -m unittest test_execute)
 ```
 

@@ -1,130 +1,121 @@
-/**
- * Service worker for stephens.page
- *
- * Pages and shared theme files (/theme.css, /theme.js): network-first, falling back to
- * the scoped cache (and /offline.html for navigations).
- * Other static assets (fonts, images, page scripts): stale-while-revalidate scoped to ASSETS,
- * so edits land on the next visit without cross-bucket cache shadowing.
- * Only same-origin GETs are handled; POSTs (contact form, /card/share) pass through.
- * Bump VERSION to drop old caches after a breaking change.
- */
-var VERSION = 'v2';
-var PAGES = 'pages-' + VERSION;
-var ASSETS = 'assets-' + VERSION;
+/** Offline support for stephens.page. */
+const VERSION = 'v3';
+const PAGES = 'pages-' + VERSION;
+const ASSETS = 'assets-' + VERSION;
+const OFFLINE_PAGE = '/offline.html';
 
-// The card and its QR page must work with no signal at a conference.
-var PRECACHE_PAGES = [
-  '/',
-  '/offline.html',
-  '/card/',
-  '/card/qr/'
-];
+const cachePolicy = {
+  pages: {
+    bucket: PAGES,
+    networkFirst: true,
+    precache: ['/', OFFLINE_PAGE, '/card/', '/card/qr/'],
+    matchOptions: { ignoreSearch: true },
+    fallback: OFFLINE_PAGE,
+  },
+  theme: {
+    bucket: ASSETS,
+    networkFirst: true,
+    precache: ['/theme.css', '/theme.js'],
+  },
+  assets: {
+    bucket: ASSETS,
+    networkFirst: false,
+    precache: [
+      '/card/qr/card-qr.png',
+      '/card/jacob-stephens-avatar.jpg',
+      '/card/jacob-stephens.vcf',
+      '/manifest.webmanifest',
+      '/app-icons/apple-touch-icon.png',
+      '/app-icons/icon-192.png',
+      '/app-icons/icon-512.png',
+      '/app-icons/icon-maskable-512.png',
+      '/bee-favicon.png',
+      '/fonts/source-sans-3-latin.woff2',
+      '/fonts/source-serif-4-latin.woff2',
+    ],
+  },
+};
 
-var PRECACHE_ASSETS = [
-  '/card/qr/card-qr.png',
-  '/card/jacob-stephens-avatar.jpg',
-  '/card/jacob-stephens.vcf',
-  '/theme.css',
-  '/theme.js',
-  '/bee-favicon.png',
-  '/fonts/source-sans-3-latin.woff2',
-  '/fonts/source-serif-4-latin.woff2'
-];
+function policyFor(pathname, mode) {
+  if (cachePolicy.theme.precache.includes(pathname)) return cachePolicy.theme;
+  if (cachePolicy.assets.precache.includes(pathname)) return cachePolicy.assets;
+  if (mode === 'navigate') return cachePolicy.pages;
+  if (/\.(?:css|js|woff2|png|jpe?g|svg|webp|gif|ico)$/i.test(pathname)) return cachePolicy.assets;
+}
 
-function precacheFresh(cacheName, urls) {
-  return caches.open(cacheName).then(function (cache) {
-    return Promise.all(urls.map(function (url) {
-      return fetch(url, { cache: 'no-cache' }).then(function (res) {
-        if (!res.ok) throw new Error('Precache failed for ' + url);
-        return cache.put(url, res);
-      });
-    }));
+function fetchFresh(request) {
+  return fetch(request, { cache: 'no-cache' });
+}
+
+async function precache({ bucket, precache: urls }) {
+  const cache = await caches.open(bucket);
+  await Promise.all(urls.map(async (url) => {
+    const response = await fetchFresh(url);
+    if (!response.ok) throw new Error('Precache failed for ' + url);
+    await cache.put(url, response);
+  }));
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    Promise.all(Object.values(cachePolicy).map(precache)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => {
+      return /^(?:pages|assets)-v\d+$/.test(key) && key !== PAGES && key !== ASSETS;
+    }).map((key) => caches.delete(key)))).then(() => self.clients.claim())
+  );
+});
+
+async function readCached(bucket, request, policy) {
+  try {
+    const cache = await bucket;
+    if (!cache) return;
+    let hit = await cache.match(request);
+    if (!hit && policy.matchOptions) hit = await cache.match(request, policy.matchOptions);
+    return hit || (policy.fallback && await cache.match(policy.fallback));
+  } catch {
+    // Cache reads are best effort during fetch.
+  }
+}
+
+function refresh(request, bucket, afterCacheRead) {
+  const response = Promise.resolve(afterCacheRead).then(() => fetchFresh(request));
+  const write = response.then(async (fresh) => {
+    if (!fresh.ok) return;
+    const copy = fresh.clone();
+    const cache = await bucket;
+    if (cache) await cache.put(request, copy);
+  }).catch(() => {
+    // Storage failures cannot change the selected response.
   });
+  return { response, write };
 }
 
-self.addEventListener('install', function (event) {
-  event.waitUntil(
-    Promise.all([
-      precacheFresh(PAGES, PRECACHE_PAGES),
-      precacheFresh(ASSETS, PRECACHE_ASSETS)
-    ]).then(function () { return self.skipWaiting(); })
-  );
-});
-
-self.addEventListener('activate', function (event) {
-  event.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) {
-        return k !== PAGES && k !== ASSETS;
-      }).map(function (k) { return caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
-  );
-});
-
-function isAsset(url) {
-  return /\.(?:css|js|woff2|png|jpe?g|svg|webp|gif|ico)$/i.test(url.pathname);
-}
-
-function isThemeFile(url) {
-  return url.pathname === '/theme.css' || url.pathname === '/theme.js';
-}
-
-self.addEventListener('fetch', function (event) {
-  var req = event.request;
-  if (req.method !== 'GET') return;
-  var url = new URL(req.url);
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Leave PHP endpoints and the private area to the network.
-  if (url.pathname.indexOf('/private/') === 0 || /\.php$/.test(url.pathname)) return;
+  if (/^\/private(?:\/|$)/.test(url.pathname) || /\.php(?:\/|$)/i.test(url.pathname)) return;
 
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(function (res) {
-        if (res.ok) {
-          var copy = res.clone();
-          caches.open(PAGES).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () {
-        return caches.open(PAGES).then(function (c) {
-          return c.match(req, { ignoreSearch: true }).then(function (hit) {
-            return hit || c.match('/offline.html');
-          });
-        });
-      })
-    );
-    return;
-  }
+  const policy = policyFor(url.pathname, request.mode);
+  if (!policy) return;
 
-  if (isThemeFile(url)) {
-    event.respondWith(
-      caches.open(ASSETS).then(function (cache) {
-        return fetch(req, { cache: 'no-cache' }).then(function (res) {
-          if (res.ok) cache.put(req, res.clone());
-          return res;
-        }).catch(function () {
-          return cache.match(req);
-        });
-      })
-    );
-    return;
-  }
-
-  if (isAsset(url)) {
-    event.respondWith(
-      caches.open(ASSETS).then(function (cache) {
-        return cache.match(req).then(function (hit) {
-          var fresh = fetch(req, { cache: 'no-cache' }).then(function (res) {
-            if (res.ok) cache.put(req, res.clone());
-            return res;
-          });
-          if (hit) {
-            event.waitUntil(fresh.catch(function () {}));
-            return hit;
-          }
-          return fresh;
-        });
-      })
-    );
+  const bucket = caches.open(policy.bucket).catch(() => undefined);
+  const cached = policy.networkFirst ? undefined : readCached(bucket, request, policy);
+  const { response, write } = refresh(request, bucket, cached);
+  event.waitUntil(write);
+  if (policy.networkFirst) {
+    event.respondWith(response.catch(async (error) => {
+      const hit = await readCached(bucket, request, policy);
+      if (hit) return hit;
+      throw error;
+    }));
+  } else {
+    event.respondWith(cached.then((hit) => hit || response));
   }
 });

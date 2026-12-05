@@ -227,15 +227,27 @@ class MakerCheckerPublications(unittest.TestCase):
 
     def test_apache_revalidates_worker_pages_and_theme_files(self):
         htaccess = (BLOG.parent / ".htaccess").read_text()
-        for opening, closing in (
-            ('<Files "sw.js">', "</Files>"),
-            (r'<FilesMatch "\.(html|css|js|md)$">', "</FilesMatch>"),
-        ):
-            with self.subTest(rule=opening):
-                self.assertRegex(
-                    htaccess,
-                    re.escape(opening) + r'\s+Header set Cache-Control "no-cache"\s+' + re.escape(closing),
-                )
+        with_comment = htaccess.replace(
+            '<Files "sw.js">\n',
+            '<Files "sw.js">\n# Revalidate the worker on each visit.\n',
+            1,
+        )
+        for config in (htaccess, with_comment):
+            for directive, argument in (("Files", "sw.js"), ("FilesMatch", r"\.(html|css|js|md)$")):
+                with self.subTest(rule=directive, with_comment=config != htaccess):
+                    pattern = re.escape(argument)
+                    section = re.search(
+                        rf'^[ \t]*<{directive}[ \t]+(?:{pattern}|"{pattern}")[ \t]*>[ \t]*$'
+                        rf'.*?^[ \t]*</{directive}[ \t]*>',
+                        config,
+                        re.IGNORECASE | re.MULTILINE | re.DOTALL,
+                    )
+                    self.assertIsNotNone(section)
+                    self.assertRegex(
+                        section[0],
+                        r'(?im)^[ \t]*Header[ \t]+set[ \t]+(?:"Cache-Control"|Cache-Control)'
+                        r'[ \t]+(?:"no-cache"|no-cache)[ \t]*$',
+                    )
 
 
 if __name__ == "__main__":

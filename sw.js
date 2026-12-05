@@ -3,7 +3,6 @@ const VERSION = 'v3';
 const PAGES = 'pages-' + VERSION;
 const ASSETS = 'assets-' + VERSION;
 const OFFLINE_PAGE = '/offline.html';
-const VCARD = '/card/jacob-stephens.vcf';
 
 const cachePolicy = {
   pages: {
@@ -24,7 +23,12 @@ const cachePolicy = {
     precache: [
       '/card/qr/card-qr.png',
       '/card/jacob-stephens-avatar.jpg',
-      VCARD,
+      '/card/jacob-stephens.vcf',
+      '/manifest.webmanifest',
+      '/app-icons/apple-touch-icon.png',
+      '/app-icons/icon-192.png',
+      '/app-icons/icon-512.png',
+      '/app-icons/icon-maskable-512.png',
       '/bee-favicon.png',
       '/fonts/source-sans-3-latin.woff2',
       '/fonts/source-serif-4-latin.woff2',
@@ -34,7 +38,7 @@ const cachePolicy = {
 
 function policyFor(pathname, mode) {
   if (cachePolicy.theme.precache.includes(pathname)) return cachePolicy.theme;
-  if (pathname === VCARD) return cachePolicy.assets;
+  if (cachePolicy.assets.precache.includes(pathname)) return cachePolicy.assets;
   if (mode === 'navigate') return cachePolicy.pages;
   if (/\.(?:css|js|woff2|png|jpe?g|svg|webp|gif|ico)$/i.test(pathname)) return cachePolicy.assets;
 }
@@ -70,7 +74,8 @@ async function readCached(bucket, request, policy) {
   try {
     const cache = await bucket;
     if (!cache) return;
-    const hit = await cache.match(request, policy.matchOptions);
+    let hit = await cache.match(request);
+    if (!hit && policy.matchOptions) hit = await cache.match(request, policy.matchOptions);
     return hit || (policy.fallback && await cache.match(policy.fallback));
   } catch {
     // Cache reads are best effort during fetch.

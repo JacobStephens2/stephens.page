@@ -11,6 +11,12 @@ function requestUrl(request) {
   return new URL(typeof request === 'string' ? request : request.url, origin);
 }
 
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 function createWorker() {
   const handlers = new Map();
   const buckets = new Map();
@@ -73,22 +79,41 @@ function createWorker() {
   }, { filename: 'sw.js' });
 
   function dispatch(type, request) {
-    const lifetime = [];
+    const completed = deferred();
+    let pending = 0;
+    let failure;
     let response;
     let dispatching = true;
+
+    function extendLifetime(promise) {
+      pending++;
+      Promise.resolve(promise).catch(error => {
+        failure ??= { error };
+      }).then(() => {
+        pending--;
+        if (!pending) completed.resolve();
+      });
+    }
+
     handlers.get(type)({
       request,
       waitUntil(promise) {
-        assert(dispatching, 'waitUntil must be registered during dispatch');
-        lifetime.push(promise);
+        assert(dispatching || pending, 'waitUntil requires an active event');
+        extendLifetime(promise);
       },
       respondWith(promise) {
         assert(dispatching && !response, 'respondWith must be registered once during dispatch');
-        response = promise;
+        response = Promise.resolve(promise);
+        // Response failures are observed through response, while lifetime tracks completion.
+        extendLifetime(response.catch(() => {}));
       },
     });
     dispatching = false;
-    return { response, lifetime: Promise.all(lifetime) };
+    if (!pending) completed.resolve();
+    const lifetime = completed.promise.then(() => {
+      if (failure) throw failure.error;
+    });
+    return { response, lifetime };
   }
 
   return Object.assign(worker, {
@@ -106,12 +131,6 @@ function createWorker() {
 
 function offline() {
   throw new TypeError('network unavailable');
-}
-
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => { resolve = done; });
-  return { promise, resolve };
 }
 
 for (const scenario of [
@@ -138,6 +157,7 @@ for (const scenario of [
       const response = await request.response;
       assert.equal(await response.text(), scenario.cached || 'refreshed');
       await started.promise;
+      await new Promise(setImmediate);
       assert.equal(lifetimeComplete, false, 'fetch lifetime ended before the cache write');
     } finally {
       finish.resolve();
@@ -170,6 +190,11 @@ test('install revalidates every precache URL and waits for the last write', asyn
     '/card/qr/card-qr.png',
     '/card/jacob-stephens-avatar.jpg',
     '/card/jacob-stephens.vcf',
+    '/manifest.webmanifest',
+    '/app-icons/apple-touch-icon.png',
+    '/app-icons/icon-192.png',
+    '/app-icons/icon-512.png',
+    '/app-icons/icon-maskable-512.png',
     '/theme.css',
     '/theme.js',
     '/bee-favicon.png',
@@ -195,7 +220,6 @@ test('install revalidates every precache URL and waits for the last write', asyn
     await installing;
   }
   assert.deepEqual(worker.lifecycle, ['skipWaiting']);
-  assert.deepEqual(worker.cacheNames(), ['assets-v3', 'pages-v3']);
   assert.deepEqual(
     worker.networkCalls.map(call => call.url).sort(),
     [...pages, ...assets].map(path => origin + path).sort()
@@ -233,11 +257,13 @@ for (const failure of ['network rejection', 'HTTP error', 'write rejection']) {
 
 test('activation retires the previous generation and claims clients after cleanup', async () => {
   const worker = createWorker();
-  await worker.open('pages-v2');
-  await worker.open('assets-v2');
-  await worker.open('other-cache');
+  const previous = ['assets-v2', 'pages-v2'];
+  for (const name of previous) await worker.open(name);
   await worker.install();
-  assert.deepEqual(worker.cacheNames(), ['assets-v2', 'assets-v3', 'other-cache', 'pages-v2', 'pages-v3']);
+  const current = worker.cacheNames().filter(name => !previous.includes(name));
+  assert.equal(current.length, 2);
+  await worker.open('other-cache');
+  assert.deepEqual(worker.cacheNames(), [...previous, ...current, 'other-cache'].sort());
   const deleting = deferred();
   const finish = deferred();
   worker.beforeDelete = async name => {
@@ -255,7 +281,7 @@ test('activation retires the previous generation and claims clients after cleanu
     finish.resolve();
     await activating;
   }
-  assert.deepEqual(worker.cacheNames(), ['assets-v3', 'other-cache', 'pages-v3']);
+  assert.deepEqual(worker.cacheNames(), [...current, 'other-cache'].sort());
   assert.deepEqual(worker.lifecycle, ['skipWaiting', 'claim']);
 });
 
@@ -295,11 +321,37 @@ test('page lookups ignore search and use the offline page on a miss', async () =
   }
 });
 
-test('lookups use their own bucket and Theme controller files require an exact match', async () => {
+test('a query-specific page refresh takes precedence over the installed page', async () => {
   const worker = createWorker();
   await worker.install();
-  const pages = await worker.open('pages-v3');
-  const assets = await worker.open('assets-v3');
+  worker.network = () => new Response('updated card');
+  const online = worker.request('/card/?from=qr', { mode: 'navigate' });
+  assert.equal(await (await online.response).text(), 'updated card');
+  await online.lifetime;
+
+  worker.network = offline;
+  const cached = worker.request('/card/?from=qr', { mode: 'navigate' });
+  assert.equal(await (await cached.response).text(), 'updated card');
+  await cached.lifetime;
+});
+
+test('installed QR images are available when opened directly', async () => {
+  const worker = createWorker();
+  await worker.install();
+  worker.network = offline;
+  const request = worker.request('/card/qr/card-qr.png', { mode: 'navigate' });
+  assert.equal(await (await request.response).text(), '/card/qr/card-qr.png');
+  await request.lifetime;
+});
+
+test('lookups use their own bucket and Theme controller files require an exact match', async () => {
+  const worker = createWorker();
+  const installedIn = new Map();
+  worker.beforePut = async (name, url) => { installedIn.set(url.pathname, name); };
+  await worker.install();
+  const pages = await worker.open(installedIn.get('/card/'));
+  const assets = await worker.open(installedIn.get('/theme.css'));
+  assert.notEqual(installedIn.get('/card/'), installedIn.get('/theme.css'));
   await pages.put('/theme.css', new Response('wrong theme'));
   await pages.put('/theme.js?version=1', new Response('wrong theme query'));
   await pages.put('/bee-favicon.png', new Response('wrong static'));
@@ -389,6 +441,26 @@ test('a rejected network fetch propagates on a total cache miss', async () => {
     await assert.rejects(request.response, actual => actual === error);
     await request.lifetime;
   }
+});
+
+test('a pending response keeps its fetch event alive without a cache write', async () => {
+  const worker = createWorker();
+  await worker.install();
+  worker.network = offline;
+  const finish = deferred();
+  worker.beforeMatch = () => finish.promise;
+
+  const request = worker.request('/card/', { mode: 'navigate' });
+  let lifetimeComplete = false;
+  const lifetime = request.lifetime.then(() => { lifetimeComplete = true; });
+  try {
+    await new Promise(setImmediate);
+    assert.equal(lifetimeComplete, false, 'respondWith should extend the fetch event lifetime');
+  } finally {
+    finish.resolve();
+    await lifetime;
+  }
+  assert.equal(await (await request.response).text(), '/card/');
 });
 
 test('requests outside the policy pass through without network or cache work', async () => {

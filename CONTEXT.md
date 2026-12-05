@@ -8,6 +8,8 @@ Glossary for the stephens.page site source.
 
 **Theme toggle slot** - an element a page marks with `data-theme-toggle` to say "put the theme toggle here". When a page declares slots, the theme controller places exactly one toggle in each slot and nowhere else; pages without slots fall back to the theme controller's layout heuristics.
 
+**Offline support** - the site-wide module that revalidates pages and shared Theme controller files, serves cached pages and static assets when the network is unavailable, and prepares the digital card, QR page, and vCard for offline use.
+
 **Resume source** - the hand-edited resume: `resume/index.html` and its stylesheet `resume/files/styles.css`, which holds every print rule. The only place the resume's content or print layout changes.
 
 **Resume projection** - a form of the resume computed from the resume source on request, never edited by hand or committed: the Markdown at `/resume/jacob-stephens-resume.md` and the PDF at `/resume/Jacob-Stephens-Resume.pdf`.

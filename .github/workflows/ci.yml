@@ -1,7 +1,7 @@
 name: CI
 
 # Pull request checks before merge. Runs on the runner's preinstalled PHP
-# CLI and Python 3, with no third-party actions and no network services.
+# CLI, Python 3, and Node, with no third-party actions and no network services.
 # Not run here: private/test_resume_projections.php and private/check_resume.php
 # render real PDFs with Chrome and must run on the droplet, and the Playwright
 # checks under private/ need a browser download.
@@ -31,6 +31,7 @@ jobs:
         run: |
           php --version
           python3 --version
+          node --version
 
       - name: Lint every tracked PHP file
         run: git ls-files -z -- '*.php' | xargs -0 -n1 php -l
@@ -47,6 +48,9 @@ jobs:
       # adds the check that a web request cannot reach it.
       - name: Run Python test suites in tests/
         run: python3 -m unittest discover --start-directory tests --pattern 'test_*.py' --verbose
+
+      - name: Run Offline support tests
+        run: node --test tests/test_offline_support.cjs
 
       - name: Run the hello-world server tests
         working-directory: blog/from-machine-code-to-ai-the-same-hello-world/server

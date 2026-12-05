@@ -225,18 +225,17 @@ class MakerCheckerPublications(unittest.TestCase):
         self.assertIn("Konstantinou", read(STUDY_2, "agents.md"))
         self.assertIn("Konstantinou", read(ESSAY, "agents.md"))
 
-    def test_service_worker_and_cache_headers_prevent_stale_theme(self):
-        root = BLOG.parent
-        sw = (root / "sw.js").read_text()
-        self.assertNotIn("VERSION = 'v1'", sw)
-        self.assertNotIn("caches.match(", sw)
-        self.assertIn("PRECACHE_ASSETS", sw)
-        precache_pages = re.search(r"PRECACHE_PAGES\s*=\s*\[(.*?)\]", sw, re.S)[1]
-        self.assertNotIn(".css", precache_pages)
-        self.assertNotIn(".js", precache_pages)
-        htaccess = (root / ".htaccess").read_text()
-        self.assertIn('<FilesMatch "\\.(html|css|js|md)$">', htaccess)
-        self.assertIn('Header set Cache-Control "no-cache"', htaccess)
+    def test_apache_revalidates_worker_pages_and_theme_files(self):
+        htaccess = (BLOG.parent / ".htaccess").read_text()
+        for opening, closing in (
+            ('<Files "sw.js">', "</Files>"),
+            (r'<FilesMatch "\.(html|css|js|md)$">', "</FilesMatch>"),
+        ):
+            with self.subTest(rule=opening):
+                self.assertRegex(
+                    htaccess,
+                    re.escape(opening) + r'\s+Header set Cache-Control "no-cache"\s+' + re.escape(closing),
+                )
 
 
 if __name__ == "__main__":

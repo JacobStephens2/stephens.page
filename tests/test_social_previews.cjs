@@ -247,6 +247,17 @@ test('overlapping captures preserve working previews and allow a retry', async (
     await site.run('check');
 });
 
+test('check rejects an Open Graph image carried in noscript', async (t) => {
+    const site = await fixture(t);
+    const home = await site.read('index.html', 'utf8');
+    await site.write('index.html', home.replace(
+        '<head>',
+        '<head><noscript><meta property="og:image" content="https://evil.example/phish.jpg"></noscript>',
+    ));
+    site.git('add', '.');
+    await assert.rejects(site.run('check'), /index\.html: expected one og:image tag, found 2/);
+});
+
 test('the publishing guide captures the Social preview after the final page edits', async () => {
     const skill = await fs.readFile(path.join(__dirname, '../skills/stephens-blog-post/SKILL.md'), 'utf8');
     const workflow = skill.split('## The shape of the work, in order')[1].split('## Voice')[0];

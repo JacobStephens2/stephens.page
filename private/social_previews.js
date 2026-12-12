@@ -98,13 +98,20 @@ function ownedFingerprint(location, file) {
     if (fingerprintPattern.test(hash) && file === previewFile(location, hash)) return hash;
 }
 
+function socialTags(document, head, attribute, role) {
+    // Social crawlers parse with scripting disabled, so a meta inside noscript is a real tag.
+    const matches = [...descendants(document)].filter((node) =>
+        node.tagName === 'meta' && attr(node, attribute)?.trim().toLowerCase() === role);
+    const inHead = matches.filter((node) => node.parentNode === head);
+    return [...inHead, ...matches.filter((node) => node.parentNode !== head)];
+}
+
 function parsePage(file, html) {
-    const document = parse(html, { sourceCodeLocationInfo: true });
+    const document = parse(html, { sourceCodeLocationInfo: true, scriptingEnabled: false });
     const elements = document.childNodes.find((node) => node.tagName === 'html').childNodes;
     const head = elements.find((node) => node.tagName === 'head');
     const metadata = Object.fromEntries(Object.entries(metadataAttributes).map(([role, attribute]) => [
-        role, head.childNodes.filter((node) =>
-            node.tagName === 'meta' && attr(node, attribute)?.trim().toLowerCase() === role),
+        role, socialTags(document, head, attribute, role),
     ]));
     return { file, html, document, head, metadata, location: previewLocation(file) };
 }

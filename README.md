@@ -129,10 +129,15 @@ Chrome and run on the droplet; the Playwright checks above run by hand.
 
 ### Social preview images
 
-The `og-<sha256-prefix>.jpg` files are real 1200 × 630 screenshots of their
-pages, including the paper's own typography. About and Contact use
-`og-about-<sha256-prefix>.jpg` and `og-contact-<sha256-prefix>.jpg` in `media/`.
-The HTML pages and shared theme are the source of truth. After a visual change:
+Each Social preview is a 1200 × 630 screenshot under its page's `media/`
+directory, named `og-<sha256-prefix>.jpg`. About and Contact share the root
+`media/` directory and use `og-about-<sha256-prefix>.jpg` and
+`og-contact-<sha256-prefix>.jpg`.
+
+To publish a new post, add its card to the `notes-list` in `blog/index.html`.
+If its HTML is new and unstaged, run `git add -N -- blog/<slug>/index.html` so
+the preview commands can find it. The capture command adds the first image tags
+and JPEG. Run the same commands to refresh previews after a visual change.
 
 ```bash
 npm ci --prefix private
@@ -141,14 +146,19 @@ node private/og_previews.js --capture
 node private/og_previews.js
 ```
 
-The capture command serves this checkout on loopback, uses a fresh light-theme
-Chromium context, waits for webfonts and visible images, updates both social
-image tags, and removes the previous JPEGs. Fonts require network access during
-capture; the check runs offline. Review the resulting images visually as well.
-Never replace bytes at an existing JPEG URL: Apache serves them as immutable
-for a year. The check verifies matching tags, HTTP 200 responses from the local
-preview server, content fingerprints, dimensions, and retired palette colors.
-Production URLs become available when the branch is deployed.
+Capture and check cover Home, About, Contact, the blog index, and posts listed
+there. An unlisted blog page joins when it references its own Social preview or
+has a tracked JPEG in its Social preview location. Capture serves the checkout
+on loopback and waits for webfonts and visible images in light-theme Chromium.
+It publishes the JPEG before updating both image tags and removes prior
+page-owned previews once no page refers to them. Review and include the updated
+HTML and JPEGs when committing. Apache caches each JPEG URL as immutable for a
+year, so each changed image needs a new URL.
+
+Capture needs network access for fonts. The check runs offline and verifies the
+page-owned URLs and large-image Twitter card, HTTP status, JPEG type, fingerprints,
+dimensions, and retired palette colors. Run the command-level fixture tests
+without Chromium with `node --test tests/test_social_previews.cjs` after `npm ci`.
 
 ## Content conventions
 

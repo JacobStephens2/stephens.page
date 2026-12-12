@@ -10,6 +10,8 @@ Glossary for the stephens.page site source.
 
 **Offline support** - the site-wide module that revalidates pages and shared Theme controller files, serves cached pages and static assets when the network is unavailable, and prepares the digital card, QR page, and vCard for offline use.
 
+**Social preview** - a page-owned 1200 × 630 screenshot JPEG shared by the page's Open Graph and Twitter image tags. Its URL contains a fingerprint of the JPEG bytes.
+
 **Resume source** - the hand-edited resume: `resume/index.html` and its stylesheet `resume/files/styles.css`, which holds every print rule. The only place the resume's content or print layout changes.
 
 **Resume projection** - a form of the resume computed from the resume source on request, never edited by hand or committed: the Markdown at `/resume/jacob-stephens-resume.md` and the PDF at `/resume/Jacob-Stephens-Resume.pdf`.

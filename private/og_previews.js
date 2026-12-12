@@ -2,18 +2,13 @@
 // Recapture from this checkout: node private/og_previews.js --capture
 // Requires the Playwright Chromium installed for private/package.json.
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const http = require('node:http');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const { chromium } = require('playwright');
+const { runSocialPreviews } = require('./social_previews');
 
 const root = path.resolve(__dirname, '..');
-const origin = 'https://stephens.page';
-const imageTag = /<meta\s+(?:property="og:image"|name="twitter:image")\s+content="([^"]+)"\s*>/g;
-const htmlFiles = execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' })
-    .trim().split('\n');
 
 async function previewServer() {
     const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
@@ -34,32 +29,20 @@ async function previewServer() {
     return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
-async function checkPreviews(context, baseUrl) {
-    const page = await context.newPage();
-    await page.goto(baseUrl + '/');
-    let count = 0;
-    for (const file of htmlFiles) {
-        const response = await context.request.get(baseUrl + '/' + file);
-        assert.equal(response.status(), 200, file);
-        const html = await response.text();
-        const tags = [...html.matchAll(imageTag)].map((match) => match[1]);
-        if (['index.html', 'about.html', 'contact.html'].includes(file)) {
-            assert.equal(tags.length, 2, `${file}: both social images are required`);
+function chromiumImages(context, baseUrl) {
+    let inspectionPage;
+    async function inspect(pathname) {
+        const imageUrl = baseUrl + pathname;
+        const response = await context.request.get(imageUrl);
+        const status = response.status();
+        const contentType = response.headers()['content-type'];
+        const bytes = await response.body();
+        if (status !== 200 || !contentType?.startsWith('image/jpeg')) return { status, contentType, bytes };
+        if (!inspectionPage) {
+            inspectionPage = await context.newPage();
+            await inspectionPage.goto(baseUrl + '/');
         }
-        const urls = tags.filter((url) => url.startsWith(origin + '/') && /\/og[^/]*\.jpg$/.test(url));
-        if (!urls.length) continue; // Product icons, headshots and resume images are independent assets.
-        assert.equal(urls.length, 2, `${file}: both social images are required`);
-        assert.equal(urls[0], urls[1], `${file}: OpenGraph and Twitter must agree`);
-        const fingerprint = urls[0].match(/\/og(?:-about|-contact)?-([a-f0-9]{12})\.jpg$/);
-        assert.ok(fingerprint, `${file}: preview needs a cache-busted filename`);
-        const imageUrl = baseUrl + new URL(urls[0]).pathname;
-        const imageResponse = await context.request.get(imageUrl);
-        assert.equal(imageResponse.status(), 200, urls[0]);
-        assert.match(imageResponse.headers()['content-type'], /^image\/jpeg/);
-        const bytes = await imageResponse.body();
-        assert.equal(crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12), fingerprint[1],
-            `${file}: filename must fingerprint the committed bytes`);
-        const pixels = await page.evaluate(async (url) => {
+        const pixels = await inspectionPage.evaluate(async (url) => {
             const img = new Image();
             img.src = url;
             await img.decode();
@@ -81,35 +64,14 @@ async function checkPreviews(context, baseUrl) {
             });
             return { width: img.width, height: img.height, fractions };
         }, imageUrl);
-        assert.equal(pixels.width, 1200, file);
-        assert.equal(pixels.height, 630, file);
-        // Permit incidental photo/antialiasing pixels, never a retired UI surface or accent.
-        assert.ok(pixels.fractions.every((fraction) => fraction < 0.005),
-            `${file}: retired copper/oatmeal visible (${pixels.fractions})`);
-        console.log(`PASS ${file}: paired tags, HTTP 200 JPEG, fingerprint, 1200x630, no retired palette`);
-        count++;
+        return { status, contentType, bytes, ...pixels };
     }
-    assert.equal(count, 31, '28 existing previews plus 3 maker-checker studies');
-    const oldFiles = execFileSync('git', ['ls-files', '*og.jpg'], { cwd: root, encoding: 'utf8' })
-        .trim().split('\n').filter(Boolean);
-    for (const file of oldFiles) {
-        await assert.rejects(fs.access(path.join(root, file)), { code: 'ENOENT' }, `${file}: remove old copper JPEG`);
-    }
-    await page.close();
-    console.log(`All ${count} social previews passed.`);
-}
 
-async function capturePreviews(context, baseUrl) {
-    const updates = [];
-    for (const file of htmlFiles) {
-        const html = await fs.readFile(path.join(root, file), 'utf8');
-        const url = [...html.matchAll(imageTag)].map((match) => match[1])
-            .find((url) => url.startsWith(origin + '/') && /\/og[^/]*\.jpg$/.test(url));
-        if (!url) continue;
+    async function render(pathname) {
         const page = await context.newPage();
         try {
-            const response = await page.goto(baseUrl + '/' + file, { waitUntil: 'load' });
-            assert.equal(response.status(), 200, file);
+            const response = await page.goto(baseUrl + pathname, { waitUntil: 'load' });
+            assert.equal(response.status(), 200, pathname);
             await page.evaluate(async () => {
                 await document.fonts.ready;
                 await Promise.all([...document.images].filter((image) => {
@@ -121,26 +83,14 @@ async function capturePreviews(context, baseUrl) {
                 const css = getComputedStyle(document.documentElement);
                 return [css.getPropertyValue('--brand').trim(), css.getPropertyValue('--surface').trim()];
             });
-            assert.deepEqual(palette, ['#215239', '#fcfdfc'], `${file}: capture Palette P2`);
-            const bytes = await page.screenshot({ type: 'jpeg', quality: 90, animations: 'disabled' });
-            const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-            const stem = file === 'about.html' ? 'og-about' : file === 'contact.html' ? 'og-contact' : 'og';
-            const nextUrl = new URL(`${stem}-${hash}.jpg`, url).href;
-            const nextHtml = html.replace(imageTag, (tag, image) => image === url ? tag.replace(url, nextUrl) : tag);
-            updates.push({ file, html: nextHtml, url, nextUrl, bytes });
-            console.log(`Captured ${file} → ${new URL(nextUrl).pathname}`);
+            assert.deepEqual(palette, ['#215239', '#fcfdfc'], `${pathname}: capture Palette P2`);
+            return await page.screenshot({ type: 'jpeg', quality: 90, animations: 'disabled' });
         } finally {
             await page.close();
         }
     }
-    // Finish every render before changing the committed pages or removing any old image.
-    for (const update of updates) {
-        const nextPath = path.join(root, new URL(update.nextUrl).pathname);
-        await fs.mkdir(path.dirname(nextPath), { recursive: true });
-        await fs.writeFile(nextPath, update.bytes);
-        await fs.writeFile(path.join(root, update.file), update.html);
-        if (update.url !== update.nextUrl) await fs.rm(path.join(root, new URL(update.url).pathname), { force: true });
-    }
+
+    return { inspect, render };
 }
 
 async function main() {
@@ -157,8 +107,16 @@ async function main() {
         const fontHosts = new Set(['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net']);
         await context.route((url) => url.origin !== baseUrl && !(capture && fontHosts.has(url.hostname)),
             (route) => route.abort());
-        if (capture) await capturePreviews(context, baseUrl);
-        await checkPreviews(context, baseUrl);
+        const imageAdapter = chromiumImages(context, baseUrl);
+        if (capture) {
+            const captured = await runSocialPreviews({ root, operation: 'capture', imageAdapter });
+            for (const { file, pathname } of captured) console.log(`Captured ${file} → ${pathname}`);
+        }
+        const checked = await runSocialPreviews({ root, operation: 'check', imageAdapter });
+        for (const file of checked) {
+            console.log(`PASS ${file}: paired tags, HTTP 200 JPEG, fingerprint, 1200x630, no retired palette`);
+        }
+        console.log(`All ${checked.length} social previews passed.`);
     } finally {
         if (browser) await browser.close();
         await new Promise((resolve) => server.close(resolve));

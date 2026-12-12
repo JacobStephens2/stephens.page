@@ -37,15 +37,15 @@ structure.
 6. **Verify headless** in light and dark, driving every interaction (see
    `references/verification.md`). Zero console errors is the bar.
 7. **Add the blog-index entry** at the top of the `notes-list` in `blog/index.html`.
-   For a new unstaged page, run `git add -N -- blog/<slug>/index.html` so the
-   preview commands can find it. Run `node private/og_previews.js --capture`
-   to create its first Social preview and add the image tags, then run
-   `node private/og_previews.js` to check it. See the Social preview images
-   section of `README.md` for Chromium setup.
 8. **Add a Sources section and the provenance note** (see Structure).
 9. **Build the required agent-oriented version** at `agents.md` (see "Required
    agent-oriented version" below). A post is not complete without it.
-10. **Commit, push, verify live** (see Deploy).
+10. **Capture and check the Social preview.** For a new unstaged page, run
+    `git add -N -- blog/<slug>/index.html` so the preview commands can find it.
+    Run `node private/og_previews.js --capture` to create the preview and add
+    its image tags, then run `node private/og_previews.js` to check it. See the
+    Social preview images section of `README.md` for Chromium setup.
+11. **Commit, push, verify live** (see Deploy).
 
 ## Voice - write as Jacob
 

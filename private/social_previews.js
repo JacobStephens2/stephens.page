@@ -8,12 +8,11 @@ const { parse } = require('parse5');
 const origin = 'https://stephens.page';
 const blogIndex = 'blog/index.html';
 const fixedPages = ['index.html', 'about.html', 'contact.html', blogIndex];
-const tags = [
-    { attribute: 'property', role: 'og:image' },
-    { attribute: 'name', role: 'twitter:image' },
-    { attribute: 'name', role: 'twitter:card' },
-];
+const imageRoles = ['og:image', 'twitter:image'];
+const metadataAttributes = { 'og:image': 'property', 'twitter:image': 'name', 'twitter:card': 'name' };
 const largeCard = 'summary_large_image';
+const fingerprintLength = 12;
+const fingerprintPattern = new RegExp(`^[a-f0-9]{${fingerprintLength}}$`);
 
 function urlPath(file) {
     return '/' + file.split('/').map(encodeURIComponent).join('/');
@@ -47,14 +46,29 @@ function documentUrl(file) {
     return origin + (file === 'index.html' || file.endsWith('/index.html') ? pathname.slice(0, -10) : pathname);
 }
 
-function listedPages(document, tracked) {
+function documentBase(document, file) {
+    const fallback = documentUrl(file);
+    for (const node of descendants(document)) {
+        if (node.tagName !== 'base' || attr(node, 'href') === undefined) continue;
+        try {
+            const base = new URL(attr(node, 'href'), fallback);
+            return ['data:', 'javascript:'].includes(base.protocol) ? fallback : base.href;
+        } catch {
+            return fallback;
+        }
+    }
+    return fallback;
+}
+
+function listedPages(index, tracked) {
     const pages = new Set();
-    for (const list of descendants(document)) {
+    const base = documentBase(index.document, index.file);
+    for (const list of descendants(index.document)) {
         if (!attr(list, 'class')?.split(/\s+/).includes('notes-list')) continue;
         for (const link of descendants(list)) {
             if (link.tagName !== 'a' || !attr(link, 'href')) continue;
             const href = attr(link, 'href');
-            const route = localPath(href, documentUrl(blogIndex));
+            const route = localPath(href, base);
             if (route === null) continue;
             const directory = route === '' || route.endsWith('/') ? route : route + '/';
             const file = [route, directory + 'index.html', route + '.html']
@@ -73,33 +87,39 @@ function previewLocation(file) {
     return { directory, stem };
 }
 
-function ownedFingerprint({ directory, stem }, file) {
-    if (file === null || path.posix.dirname(file) !== directory) return undefined;
-    const name = path.posix.basename(file);
-    if (name === `${stem}.jpg`) return null; // Legacy page-owned JPEG.
-    if (!name.startsWith(`${stem}-`)) return undefined;
-    return /^([a-f0-9]{12})\.jpg$/.exec(name.slice(stem.length + 1))?.[1];
+function previewFile({ directory, stem }, hash) {
+    return `${directory}/${stem}${hash ? '-' + hash : ''}.jpg`;
+}
+
+function ownedFingerprint(location, file) {
+    if (file === null || path.posix.dirname(file) !== location.directory) return undefined;
+    if (file === previewFile(location)) return null; // Legacy page-owned JPEG.
+    const hash = path.posix.basename(file, '.jpg').slice(-fingerprintLength);
+    if (fingerprintPattern.test(hash) && file === previewFile(location, hash)) return hash;
 }
 
 function parsePage(file, html) {
     const document = parse(html, { sourceCodeLocationInfo: true });
     const elements = document.childNodes.find((node) => node.tagName === 'html').childNodes;
     const head = elements.find((node) => node.tagName === 'head');
-    const metadata = tags.map(({ attribute, role }) => head.childNodes.filter((node) =>
-        node.tagName === 'meta' && attr(node, attribute)?.trim().toLowerCase() === role));
+    const metadata = Object.fromEntries(Object.entries(metadataAttributes).map(([role, attribute]) => [
+        role, head.childNodes.filter((node) =>
+            node.tagName === 'meta' && attr(node, attribute)?.trim().toLowerCase() === role),
+    ]));
     return { file, html, document, head, metadata, location: previewLocation(file) };
 }
 
 function imageReferences(page) {
-    return page.metadata.slice(0, 2).flat().map((node) =>
-        localPath(attr(node, 'content') ?? '', documentUrl(page.file)));
+    const base = documentBase(page.document, page.file);
+    return imageRoles.flatMap((role) => page.metadata[role]).map((node) =>
+        localPath(attr(node, 'content') ?? '', base));
 }
 
 async function readInventory(root) {
     const tracked = new Set(execFileSync('git', ['ls-files', '-z', '--', '*.html', '*.jpg'],
         { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean));
     const index = parsePage(blogIndex, await fs.readFile(path.join(root, blogIndex), 'utf8'));
-    const listed = listedPages(index.document, tracked);
+    const listed = listedPages(index, tracked);
     const required = new Set([...fixedPages, ...listed]);
     const blogFiles = [...tracked].filter((file) => file.startsWith('blog/'));
     const trackedImages = [...tracked].filter((file) => file.endsWith('.jpg'));
@@ -115,18 +135,21 @@ async function readInventory(root) {
 }
 
 function fingerprint(bytes) {
-    return createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+    return createHash('sha256').update(bytes).digest('hex').slice(0, fingerprintLength);
 }
 
 function checkedUrl(page) {
-    assert.equal(new Set(page.metadata.flat()).size, page.metadata.flat().length,
+    const matched = Object.values(page.metadata).flat();
+    assert.equal(new Set(matched).size, matched.length,
         `${page.file}: expected a separate meta tag for each Social preview role`);
-    const [openGraph, twitter, card] = page.metadata.map((nodes, index) => {
-        assert.equal(nodes.length, 1, `${page.file}: expected one ${tags[index].role} tag, found ${nodes.length}`);
-        return attr(nodes[0], 'content');
-    });
-    assert.equal(card, largeCard, `${page.file}: expected twitter:card=${largeCard}`);
-    assert.equal(openGraph, twitter, `${page.file}: Open Graph and Twitter image URLs must agree`);
+    for (const [role, nodes] of Object.entries(page.metadata)) {
+        assert.equal(nodes.length, 1, `${page.file}: expected one ${role} tag, found ${nodes.length}`);
+    }
+    assert.equal(attr(page.metadata['twitter:card'][0], 'content'), largeCard,
+        `${page.file}: expected twitter:card=${largeCard}`);
+    const openGraph = attr(page.metadata['og:image'][0], 'content');
+    assert.equal(openGraph, attr(page.metadata['twitter:image'][0], 'content'),
+        `${page.file}: Open Graph and Twitter image URLs must agree`);
     const file = localPath(openGraph ?? '', documentUrl(page.file));
     const hash = ownedFingerprint(page.location, file);
     assert.ok(hash && openGraph === origin + urlPath(file),
@@ -179,21 +202,20 @@ function insertTags(page, missing) {
 }
 
 function updateMetadata(page, url) {
-    const values = [url, url, largeCard];
     const replaced = new Map();
     const missing = [];
-    for (const [index, { attribute, role }] of tags.entries()) {
-        const nodes = page.metadata[index];
-        const tag = `<meta ${attribute}="${role}" content="${values[index]}">`;
+    for (const [role, nodes] of Object.entries(page.metadata)) {
+        const value = role === 'twitter:card' ? largeCard : url;
+        const tag = `<meta ${metadataAttributes[role]}="${role}" content="${value}">`;
         if (!nodes.length) missing.push(tag);
         for (const [position, node] of nodes.entries()) {
             if (!replaced.has(node)) replaced.set(node, []);
-            if (position === 0) replaced.get(node).push({ tag, value: values[index] });
+            if (position === 0) replaced.get(node).push({ tag, value });
         }
     }
     const edits = [];
     for (const [node, replacements] of replaced) {
-        const roles = page.metadata.filter((nodes) => nodes.includes(node));
+        const roles = Object.values(page.metadata).filter((nodes) => nodes.includes(node));
         const location = node.sourceCodeLocation;
         if (roles.length === 1 && replacements.length === 1) {
             const { value } = replacements[0];
@@ -242,18 +264,35 @@ async function publishImage(destination, bytes) {
     });
 }
 
+function cssUrls(css) {
+    return Array.from(css.matchAll(/\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^'"()]*?))\s*\)/gi),
+        ([, doubleQuoted, singleQuoted, unquoted]) => doubleQuoted ?? singleQuoted ?? unquoted);
+}
+
+function* referencedUrls(document) {
+    for (const node of descendants(document)) {
+        if (node.tagName === 'style') {
+            for (const child of node.childNodes) yield* cssUrls(child.value ?? '');
+        }
+        for (const { name, value } of node.attrs ?? []) {
+            if (name === 'srcset' || name === 'imagesrcset') {
+                yield* value.split(',').map((candidate) => candidate.trim().split(/\s+/)[0]);
+            } else if (name === 'style') {
+                yield* cssUrls(value);
+            } else {
+                yield value;
+            }
+        }
+    }
+}
+
 async function retireImages(root, tracked, retired) {
     if (!retired.size) return;
     for (const file of tracked) {
         if (!file.endsWith('.html')) continue;
         const document = parse(await fs.readFile(path.join(root, file), 'utf8'));
-        for (const node of descendants(document)) {
-            for (const { name, value } of node.attrs ?? []) {
-                const urls = name === 'srcset' || name === 'imagesrcset'
-                    ? value.split(',').map((candidate) => candidate.trim().split(/\s+/)[0]) : [value];
-                for (const url of urls) retired.delete(localPath(url, documentUrl(file)));
-            }
-        }
+        const base = documentBase(document, file);
+        for (const url of referencedUrls(document)) retired.delete(localPath(url, base));
     }
     for (const file of retired) await fs.rm(path.join(root, file), { force: true });
 }
@@ -263,8 +302,7 @@ async function capturePreviews(root, { pages, tracked }, imageAdapter) {
     const retired = new Set();
     for (const page of pages) {
         const bytes = await imageAdapter.render(urlPath(page.file));
-        const { directory, stem } = page.location;
-        const file = `${directory}/${stem}-${fingerprint(bytes)}.jpg`;
+        const file = previewFile(page.location, fingerprint(bytes));
         const pathname = urlPath(file);
         const html = updateMetadata(page, origin + pathname);
         updates.push({ page, file, pathname, bytes, html });
@@ -291,10 +329,25 @@ async function capturePreviews(root, { pages, tracked }, imageAdapter) {
 }
 
 async function runSocialPreviews({ root, operation, imageAdapter }) {
-    const inventory = await readInventory(root);
-    if (operation === 'capture') return capturePreviews(root, inventory, imageAdapter);
-    assert.equal(operation, 'check', 'expected check or capture');
-    return checkPreviews(inventory.pages, imageAdapter);
+    if (operation === 'check') {
+        const { pages } = await readInventory(root);
+        return checkPreviews(pages, imageAdapter);
+    }
+    assert.equal(operation, 'capture', 'expected check or capture');
+    const gitDirectory = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, encoding: 'utf8' }).trimEnd();
+    const lock = path.join(gitDirectory, 'social-preview-capture.lock');
+    try {
+        await fs.mkdir(lock);
+    } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        throw new Error(`Social preview capture lock already exists at ${lock}`, { cause: error });
+    }
+    // Hold the lock from inventory through retirement so another capture cannot republish a retired URL.
+    try {
+        return await capturePreviews(root, await readInventory(root), imageAdapter);
+    } finally {
+        await fs.rmdir(lock);
+    }
 }
 
 module.exports = { runSocialPreviews };

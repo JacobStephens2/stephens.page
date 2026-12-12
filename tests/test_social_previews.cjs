@@ -27,7 +27,7 @@ function html(head, body = '') {
 <body>${body}</body></html>\n`;
 }
 
-async function fixture(t, cards = '') {
+async function fixture(t, cards = '', indexHead = '') {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'social-previews-'));
     t.after(() => fs.rm(root, { recursive: true, force: true }));
     const git = (...args) => execFileSync('git', args, { cwd: root });
@@ -53,7 +53,7 @@ async function fixture(t, cards = '') {
     await write('index.html', html(imageTags(await image('media'))));
     await write('about.html', html(imageTags(await image('media', 'og-about-ba7816bf8f01.jpg'))));
     await write('contact.html', html(imageTags(await image('media', 'og-contact-ba7816bf8f01.jpg'))));
-    const blogIndex = html(imageTags(await image('blog/media')), `<ul class="notes-list">${cards}</ul>`);
+    const blogIndex = html(imageTags(await image('blog/media')) + indexHead, `<ul class="notes-list">${cards}</ul>`);
     await write('blog/index.html', blogIndex);
     return {
         root, git, read, write, image, imageAdapter,
@@ -62,7 +62,7 @@ async function fixture(t, cards = '') {
 }
 
 test('a listed nested page gets its first Social preview without changing unrelated HTML', async (t) => {
-    const site = await fixture(t, '<li><a href="series/paper/?from=index#intro">Paper</a></li>');
+    const site = await fixture(t, '<li><a href="paper/?from=index#intro">Paper</a></li>', '<base href="/blog/series/">');
     const file = 'blog/series/paper/index.html';
     const originalHtml = html('<meta name="description" content="A &amp; B">', '<p id="intro">Intro</p>');
     await site.write(file, originalHtml);
@@ -144,7 +144,8 @@ test('identical capture keeps the URL and changed capture retires only unreferen
     const updatedImage = `blog/post/media/${changedName}`;
     const originalHtml = html(imageTags(await site.image('blog/post/media')));
     await site.write(file, originalHtml);
-    await site.write('card/index.html', html('', `<img srcset="../${image}?size=large 2x">`));
+    await site.write('card/index.html', html('<base href="/blog/post/media/">',
+        `<img srcset="${originalName}?size=large 2x">`));
     site.git('add', '.');
 
     await site.run('capture');
@@ -200,4 +201,58 @@ test('a publication collision preserves the destination bytes and every working 
     assert.equal(updatedAbout.match(/og-about-2cf24dba5fb0\.jpg/g)?.length, 2);
     assert.deepEqual(await site.read('media/og-about-2cf24dba5fb0.jpg'), changed);
     await site.run('check');
+});
+
+test('capture keeps prior JPEGs referenced from inline CSS', async (t) => {
+    const site = await fixture(t);
+    await site.write('card/index.html', html('<base href="/media/">',
+        `<div style="background: url('${originalName}')"></div>
+        <style>body { background: url(og-about-ba7816bf8f01.jpg) }</style>`));
+    site.git('add', '.');
+    site.imageAdapter.render = async () => changed;
+
+    await site.run('capture');
+    assert.deepEqual(await site.read(`media/${originalName}`), original);
+    assert.deepEqual(await site.read('media/og-about-ba7816bf8f01.jpg'), original);
+    await site.run('check');
+});
+
+test('overlapping captures preserve working previews and allow a retry', async (t) => {
+    const site = await fixture(t);
+    site.git('add', '.');
+    let startRender;
+    let finishRender;
+    const rendering = new Promise((resolve) => { startRender = resolve; });
+    const paused = new Promise((resolve) => { finishRender = resolve; });
+    site.imageAdapter.render = async () => {
+        startRender();
+        await paused;
+        return changed;
+    };
+
+    const first = site.run('capture');
+    try {
+        await Promise.race([rendering, first]);
+        await assert.rejects(runSocialPreviews({
+            root: site.root, operation: 'capture', imageAdapter: { render: async () => original },
+        }), /Social preview capture lock already exists/);
+        await site.run('check');
+    } finally {
+        finishRender();
+        await first;
+    }
+    await site.run('check');
+    site.imageAdapter.render = async () => original;
+    await site.run('capture');
+    await site.run('check');
+});
+
+test('the publishing guide captures the Social preview after the final page edits', async () => {
+    const skill = await fs.readFile(path.join(__dirname, '../skills/stephens-blog-post/SKILL.md'), 'utf8');
+    const workflow = skill.split('## The shape of the work, in order')[1].split('## Voice')[0];
+    const capture = workflow.indexOf('node private/og_previews.js --capture');
+    for (const edit of ['Add a Sources section', 'Build the required agent-oriented version']) {
+        const position = workflow.indexOf(edit);
+        assert.ok(position >= 0 && position < capture, 'Capture should follow the final page edits');
+    }
 });

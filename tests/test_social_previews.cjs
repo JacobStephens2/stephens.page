@@ -267,3 +267,28 @@ test('the publishing guide captures the Social preview after the final page edit
         assert.ok(position >= 0 && position < capture, 'Capture should follow the final page edits');
     }
 });
+
+test('check rejects a body Open Graph image and capture moves it into the head', async (t) => {
+    const site = await fixture(t);
+    const url = `${origin}/media/${originalName}`;
+    const [openGraph, ...otherTags] = imageTags(url).split('\n');
+    await site.write('index.html', html(otherTags.join('\n'), openGraph));
+    site.git('add', '.');
+    await assert.rejects(site.run('check'), /index\.html: expected og:image tag directly in <head>/);
+    await site.run('capture');
+    const [head, body] = (await site.read('index.html', 'utf8')).split('</head>');
+    assert.match(head, /<meta[^>]+property="og:image"/);
+    assert.doesNotMatch(body, /<meta[^>]+property="og:image"/);
+    await site.run('check');
+});
+
+test('capture keeps a JPEG referenced by a noscript fallback', async (t) => {
+    const site = await fixture(t);
+    const image = `media/${originalName}`;
+    await site.write('card/index.html', html('', `<noscript><img src="/${image}"></noscript>`));
+    site.git('add', '.');
+    site.imageAdapter.render = async () => changed;
+    await site.run('capture');
+    assert.deepEqual(await site.read(image), original);
+    await site.run('check');
+});

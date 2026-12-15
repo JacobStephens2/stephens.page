@@ -13,6 +13,8 @@ const metadataAttributes = { 'og:image': 'property', 'twitter:image': 'name', 't
 const largeCard = 'summary_large_image';
 const fingerprintLength = 12;
 const fingerprintPattern = new RegExp(`^[a-f0-9]{${fingerprintLength}}$`);
+// Include metadata and fallback image references inside noscript.
+const htmlParseOptions = { scriptingEnabled: false };
 
 function urlPath(file) {
     return '/' + file.split('/').map(encodeURIComponent).join('/');
@@ -98,20 +100,13 @@ function ownedFingerprint(location, file) {
     if (fingerprintPattern.test(hash) && file === previewFile(location, hash)) return hash;
 }
 
-function socialTags(document, head, attribute, role) {
-    // Social crawlers parse with scripting disabled, so a meta inside noscript is a real tag.
-    const matches = [...descendants(document)].filter((node) =>
-        node.tagName === 'meta' && attr(node, attribute)?.trim().toLowerCase() === role);
-    const inHead = matches.filter((node) => node.parentNode === head);
-    return [...inHead, ...matches.filter((node) => node.parentNode !== head)];
-}
-
 function parsePage(file, html) {
-    const document = parse(html, { sourceCodeLocationInfo: true, scriptingEnabled: false });
+    const document = parse(html, { ...htmlParseOptions, sourceCodeLocationInfo: true });
     const elements = document.childNodes.find((node) => node.tagName === 'html').childNodes;
     const head = elements.find((node) => node.tagName === 'head');
+    const metaTags = [...descendants(document)].filter((node) => node.tagName === 'meta');
     const metadata = Object.fromEntries(Object.entries(metadataAttributes).map(([role, attribute]) => [
-        role, socialTags(document, head, attribute, role),
+        role, metaTags.filter((node) => attr(node, attribute)?.trim().toLowerCase() === role),
     ]));
     return { file, html, document, head, metadata, location: previewLocation(file) };
 }
@@ -151,6 +146,7 @@ function checkedUrl(page) {
         `${page.file}: expected a separate meta tag for each Social preview role`);
     for (const [role, nodes] of Object.entries(page.metadata)) {
         assert.equal(nodes.length, 1, `${page.file}: expected one ${role} tag, found ${nodes.length}`);
+        assert.ok(nodes[0].parentNode === page.head, `${page.file}: expected ${role} tag directly in <head>`);
     }
     assert.equal(attr(page.metadata['twitter:card'][0], 'content'), largeCard,
         `${page.file}: expected twitter:card=${largeCard}`);
@@ -214,10 +210,11 @@ function updateMetadata(page, url) {
     for (const [role, nodes] of Object.entries(page.metadata)) {
         const value = role === 'twitter:card' ? largeCard : url;
         const tag = `<meta ${metadataAttributes[role]}="${role}" content="${value}">`;
-        if (!nodes.length) missing.push(tag);
-        for (const [position, node] of nodes.entries()) {
+        const headTag = nodes.find((node) => node.parentNode === page.head);
+        if (!headTag) missing.push(tag);
+        for (const node of nodes) {
             if (!replaced.has(node)) replaced.set(node, []);
-            if (position === 0) replaced.get(node).push({ tag, value });
+            if (node === headTag) replaced.get(node).push({ tag, value });
         }
     }
     const edits = [];
@@ -297,7 +294,7 @@ async function retireImages(root, tracked, retired) {
     if (!retired.size) return;
     for (const file of tracked) {
         if (!file.endsWith('.html')) continue;
-        const document = parse(await fs.readFile(path.join(root, file), 'utf8'));
+        const document = parse(await fs.readFile(path.join(root, file), 'utf8'), htmlParseOptions);
         const base = documentBase(document, file);
         for (const url of referencedUrls(document)) retired.delete(localPath(url, base));
     }

@@ -5,12 +5,18 @@ The behavior lives in PHP (one lock, in-memory backfill, both copies).
 This wrapper runs that file so the Python suite fails when the spend tests fail.
 """
 
+import json
+import os
+import shutil
+import signal
 import socket
 import subprocess
+import tempfile
 import time
 import unittest
 import urllib.error
 import urllib.request
+from contextlib import suppress
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,22 +26,113 @@ GALLERY_SPEND = ROOT / "inkvoke" / "gallery" / "spend.json"
 
 class LiveTrySpendTests(unittest.TestCase):
     def test_php_spend_suite(self):
-        completed = subprocess.run(
+        with subprocess.Popen(
             ["php", str(PHP_TEST)],
             cwd=ROOT,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            check=False,
-        )
+            start_new_session=True,
+        ) as suite:
+            try:
+                stdout, stderr = suite.communicate(timeout=8)
+            except subprocess.TimeoutExpired:
+                with suppress(ProcessLookupError):
+                    os.killpg(suite.pid, signal.SIGKILL)
+                stdout, stderr = suite.communicate()
+                self.fail(f"PHP spend suite timed out after 8 seconds\n{stdout}{stderr}")
         self.assertEqual(
-            completed.returncode,
+            suite.returncode,
             0,
-            completed.stdout + completed.stderr,
+            stdout + stderr,
         )
         self.assertIn(
             "PASS test_corrupt_public_file_plus_trials_records_the_trial_sum_plus_this_try",
-            completed.stdout,
+            stdout,
         )
+
+    def test_failed_public_write_preserves_the_prior_tally(self):
+        program = """
+require 'inkvoke/live_try_spend.php';
+pcntl_signal(SIGXFSZ, SIG_IGN);
+if (!posix_setrlimit(POSIX_RLIMIT_FSIZE, (int) $argv[1], (int) $argv[1])) {
+    exit(2);
+}
+echo json_encode(LiveTrySpend::record(0.25, 4, $argv[2], $argv[3], $argv[4]));
+"""
+        original = b'{"total_usd":1,"image_count":2,"updated_at":3}'
+        for limit in (0, 16):
+            with self.subTest(limit=limit), tempfile.TemporaryDirectory() as directory:
+                public, durable, trials = (Path(directory) / name for name in ("public", "durable", "trials"))
+                public.write_bytes(original)
+                durable.write_bytes(b"prior durable bytes")
+                completed = subprocess.run(
+                    [
+                        "php", "-d", "display_errors=1", "-d", "log_errors=0",
+                        "-r", program, "--", str(limit), str(public), str(durable), str(trials),
+                    ],
+                    cwd=ROOT, capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                self.assertEqual(
+                    json.loads(completed.stdout), {"total_usd": 1, "image_count": 2, "updated_at": 3},
+                )
+                self.assertEqual(public.read_bytes(), original)
+                self.assertEqual(durable.read_bytes(), b"prior durable bytes")
+
+    def test_public_open_failure_returns_the_readable_durable_tally(self):
+        program = """
+require 'inkvoke/live_try_spend.php';
+ini_set('open_basedir', $argv[1]);
+set_error_handler(static function (int $severity, string $message): never {
+    throw new ErrorException($message, 0, $severity);
+});
+echo json_encode(LiveTrySpend::record(0.25, 4, $argv[2], $argv[3], $argv[4]));
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            allowed = root / "allowed"
+            allowed.mkdir()
+            durable = allowed / "durable"
+            durable.write_text('{"total_usd":1,"image_count":2,"updated_at":3}', encoding="utf-8")
+            completed = subprocess.run(
+                [
+                    "php", "-r", program, "--", str(allowed), str(root / "public"),
+                    str(durable), str(allowed / "trials"),
+                ],
+                cwd=ROOT, capture_output=True, text=True, timeout=5,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(json.loads(completed.stdout), {"total_usd": 1, "image_count": 2, "updated_at": 3})
+
+    @unittest.skipUnless(shutil.which("strace"), "requires strace to inject a durable write error")
+    def test_exception_during_durable_write_preserves_the_prior_copy(self):
+        program = """
+require 'inkvoke/live_try_spend.php';
+set_error_handler(static function (int $severity, string $message): never {
+    throw new ErrorException($message, 0, $severity);
+});
+echo json_encode(LiveTrySpend::record(0.5, 101, $argv[1], $argv[2], $argv[3]));
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            public, durable, trials = (Path(directory) / name for name in ("public", "durable", "trials"))
+            original = b'{"total_usd":0.25,"image_count":1,"updated_at":100}'
+            public.write_bytes(original)
+            durable.write_bytes(original)
+            completed = subprocess.run(
+                [
+                    "strace", "-qq", "-o", os.devnull, "-P", str(durable), "-e", "trace=write",
+                    "-e", "inject=write:error=EIO:when=1",
+                    "php", "-r", program, "--", str(public), str(durable), str(trials),
+                ],
+                cwd=ROOT, capture_output=True, text=True, timeout=5,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            updated = {"total_usd": 0.75, "image_count": 2, "updated_at": 101}
+            self.assertEqual(json.loads(completed.stdout), updated)
+            public_tally = json.loads(public.read_bytes())
+            self.assertEqual({key: public_tally[key] for key in updated}, updated)
+            self.assertEqual(durable.read_bytes(), original)
 
     def test_web_request_does_not_run_the_spend_harness(self):
         before = GALLERY_SPEND.read_bytes()

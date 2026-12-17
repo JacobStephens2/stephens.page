@@ -244,9 +244,9 @@ function client_ip(): string {
     return sanitize_ip((string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
 }
 
-function log_trial(array $event): void {
+function log_trial(array $event, string $path = TRIALS_PATH): void {
     $event['ts'] = $event['ts'] ?? time();
-    $dir = dirname(TRIALS_PATH);
+    $dir = dirname($path);
     if (!is_dir($dir)) {
         @mkdir($dir, 0775, true);
     }
@@ -254,7 +254,7 @@ function log_trial(array $event): void {
     if ($line === false) {
         return;
     }
-    @file_put_contents(TRIALS_PATH, $line . "\n", FILE_APPEND | LOCK_EX);
+    @file_put_contents($path, $line . "\n", FILE_APPEND | LOCK_EX);
 }
 
 /**
@@ -793,6 +793,33 @@ function try_submit_is_direct_request(): bool {
     return $scriptReal !== false && $selfReal !== false && $scriptReal === $selfReal;
 }
 
+/** @return array{total_usd: float, image_count: int, updated_at: int}|null */
+function record_live_try_image(
+    string $b64,
+    array $baseEvent,
+    int $latencyMs,
+    array $successDetails,
+    string $publicPath,
+    string $durablePath,
+    string $trialsPath
+): ?array {
+    // Only return b64 if it is well-formed base64 (reject garbage / injection).
+    if (!preg_match('/^[A-Za-z0-9+\/]+=*$/', $b64) || strlen($b64) < 64) {
+        log_trial($baseEvent + ['ok' => false, 'error' => 'bad_image_payload', 'latency_ms' => $latencyMs], $trialsPath);
+        return null;
+    }
+
+    $spend = LiveTrySpend::record(
+        isset($successDetails['cost_usd']) ? (float) $successDetails['cost_usd'] : null,
+        time(),
+        $publicPath,
+        $durablePath,
+        $trialsPath
+    );
+    log_trial($baseEvent + ['ok' => true, 'latency_ms' => $latencyMs] + $successDetails, $trialsPath);
+    return $spend;
+}
+
 // --- Entry -------------------------------------------------------------------
 
 // Included by tests: a top-level return hands control back to the caller.
@@ -999,24 +1026,8 @@ $costLine = $cost['cost_line'] !== ''
     ? $cost['cost_line'] . " · {$latencySec}s"
     : "{$latencySec}s";
 
-// Only return b64 if it is well-formed base64 (reject garbage / injection).
-if (!preg_match('/^[A-Za-z0-9+\/]+=*$/', $b64) || strlen($b64) < 64) {
-    log_trial($baseEvent + ['ok' => false, 'error' => 'bad_image_payload', 'latency_ms' => $latencyMs]);
-    respond(false, 'Image generation returned an unreadable result. Please try again.', [], 502);
-}
-
 // Running public spend tally (all successful live tries; not reduced when gallery prunes).
-$spend = LiveTrySpend::record(
-    isset($cost['cost_usd']) ? (float) $cost['cost_usd'] : null,
-    time(),
-    SPEND_PATH,
-    SPEND_PATH_LIB,
-    TRIALS_PATH
-);
-
-log_trial($baseEvent + [
-    'ok' => true,
-    'latency_ms' => $latencyMs,
+$spend = record_live_try_image($b64, $baseEvent, $latencyMs, [
     'subscribed' => $subscribed,
     'already_subscribed' => $already,
     'model' => 'gpt-image-2',
@@ -1027,7 +1038,10 @@ log_trial($baseEvent + [
     'output_tokens' => $cost['output_tokens'],
     'text_input' => $cost['text_input'],
     'image_output' => $cost['image_output'],
-]);
+], SPEND_PATH, SPEND_PATH_LIB, TRIALS_PATH);
+if ($spend === null) {
+    respond(false, 'Image generation returned an unreadable result. Please try again.', [], 502);
+}
 
 // Public community gallery (no email; optional display name). Best-effort.
 $gallery = save_to_gallery(

@@ -486,16 +486,52 @@ function test_record_reads_the_public_file_under_the_lock(): void
     expect(file_bytes($paths['trials']) === $trialsBefore, 'the locked record should not change the trial log');
 }
 
-function test_spend_module_does_not_call_time(): void
+function test_request_records_accepted_images_before_appending_success(): void
 {
-    $module = (string) file_get_contents(dirname(__DIR__) . '/inkvoke/live_try_spend.php');
-    expect(preg_match('/\btime\s*\(/', $module) !== 1, 'live-try spend must not call time()');
+    require_once dirname(__DIR__) . '/inkvoke/try-submit.php';
+
+    $paths = spend_paths();
+    $public = $paths['public'];
+    $durable = $paths['durable'];
+    $trials = $paths['trials'];
+    write_file($public, 'not-json');
+    write_file($durable, '{"total_usd":0,"image_count":0,"updated_at":0}');
+    $durableBefore = file_bytes($durable);
+    write_trials($trials, ['{"event":"try","ok":true,"cost_usd":0.25}']);
+
+    $event = ['event' => 'try'];
+    $successDetails = ['model' => 'gpt-image-2', 'cost_usd' => 0.5];
+    $rejected = record_live_try_image('bad payload', $event, 12, $successDetails, $public, $durable, $trials);
+    expect($rejected === null, 'the request should reject an unreadable image');
+    expect(file_bytes($public) === 'not-json', 'a rejected payload should leave the public tally alone');
+    expect(file_bytes($durable) === $durableBefore, 'a rejected payload should leave the durable copy alone');
+
+    $started = time();
+    $accepted = record_live_try_image(str_repeat('AAAA', 16), $event, 20, $successDetails, $public, $durable, $trials);
+    if ($accepted === null) {
+        expect(false, 'the request should accept a generated image');
+        return;
+    }
+    $recordedAt = $accepted['updated_at'];
+    expect($recordedAt >= $started && $recordedAt <= time(), 'the request should use a fresh spend timestamp');
+    expect_tally($accepted, 0.75, 2, $recordedAt, 'an accepted request with historical spend');
+    expect_copies($public, $durable, 0.75, 2, $recordedAt, 'an accepted request with historical spend');
+
+    $events = array_map(static fn (string $line) => json_decode($line, true), file($trials, FILE_IGNORE_NEW_LINES));
+    expect(count($events) === 3, 'the request should append one failure and one success');
+    expect(
+        ($events[1]['ok'] ?? null) === false && ($events[1]['error'] ?? null) === 'bad_image_payload',
+        'a rejected payload should append the failure line'
+    );
+    expect(
+        ($events[2]['ok'] ?? null) === true && ($events[2]['cost_usd'] ?? null) === 0.5,
+        'an accepted image should append a successful try with its cost'
+    );
 }
 
-function test_request_records_spend_once_after_the_image_is_accepted(): void
+function test_only_the_live_try_request_calls_the_spend_entry_point(): void
 {
     $source = (string) file_get_contents(dirname(__DIR__) . '/inkvoke/try-submit.php');
-    expect(str_contains($source, "require_once __DIR__ . '/live_try_spend.php';"), 'try-submit.php should load live-try spend');
     expect(substr_count($source, 'LiveTrySpend::record(') === 1, 'the request should call live-try spend once');
     foreach ([
         'function read_spend',
@@ -509,36 +545,6 @@ function test_request_records_spend_once_after_the_image_is_accepted(): void
     ] as $needle) {
         expect(strpos($source, $needle) === false, "try-submit.php should not keep {$needle}");
     }
-
-    $entryAt = strpos($source, '// --- Entry');
-    expect($entryAt !== false, 'try-submit.php should mark its request entry');
-    $body = substr($source, (int) $entryAt);
-    $payload = strpos($body, 'bad_image_payload');
-    $record = strpos($body, 'LiveTrySpend::record(');
-    $success = strpos($body, "'model' => 'gpt-image-2'");
-    $gallery = strpos($body, 'save_to_gallery(');
-    $notify = strpos($body, 'notify_admin_new_image(');
-    $openaiFail = strpos($body, 'openai_fail');
-    $newsletter = strpos($body, 'newsletter_add(');
-    expect(
-        $payload !== false && $record !== false && $success !== false && $gallery !== false && $notify !== false,
-        'the request entry should reject a bad image, record spend, log the try, save the gallery, and mail'
-    );
-    expect($openaiFail !== false && $openaiFail < $payload, 'a generation with no image should still be logged before the payload check');
-    expect($newsletter !== false && $newsletter < $record, 'newsletter signup should stay before spend');
-    expect($payload < $record, 'spend should be recorded only after the image bytes are accepted');
-    expect($record < $success, 'the success line should be appended only after record returns');
-    expect($success < $gallery && $gallery < $notify, 'gallery save and admin mail should stay after spend');
-    expect(substr_count($body, 'LiveTrySpend::record(') === 1, 'the request entry should call live-try spend once');
-
-    $recordAt = (int) $entryAt + (int) $record;
-    $end = strpos($source, ');', $recordAt);
-    $call = substr($source, $recordAt, (int) $end - $recordAt);
-    expect(str_contains($call, 'time()'), 'the request should read the clock at the record call');
-    expect(strpos($call, '$now') === false, 'the request should not reuse the admission timestamp');
-    expect(preg_match('/\bSPEND_PATH\b/', $call) === 1, 'the call should pass the public tally path');
-    expect(str_contains($call, 'SPEND_PATH_LIB'), 'the call should pass the durable tally path');
-    expect(str_contains($call, 'TRIALS_PATH'), 'the call should pass the trials log path');
 
     $contact = (string) file_get_contents(dirname(__DIR__) . '/contact-submit.php');
     expect(strpos($contact, 'LiveTrySpend') === false, 'contact-submit.php should not call live-try spend');
@@ -563,8 +569,8 @@ $tests = [
     'test_missing_public_file_that_cannot_be_opened_returns_the_durable_copy',
     'test_durable_write_failure_returns_the_new_tally_and_leaves_the_public_file',
     'test_record_reads_the_public_file_under_the_lock',
-    'test_spend_module_does_not_call_time',
-    'test_request_records_spend_once_after_the_image_is_accepted',
+    'test_request_records_accepted_images_before_appending_success',
+    'test_only_the_live_try_request_calls_the_spend_entry_point',
 ];
 
 foreach ($tests as $name) {

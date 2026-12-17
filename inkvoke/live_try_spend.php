@@ -23,40 +23,25 @@ final class LiveTrySpend
             return self::fallbackTally($publicPath, $durablePath);
         }
 
-        $original = '';
         $base = self::zeros();
-        $next = self::zeros();
-        $bytes = '';
-        $published = false;
         try {
-            rewind($fp);
-            $read = stream_get_contents($fp);
-            if ($read === false) {
+            $original = @stream_get_contents($fp);
+            if ($original === false) {
                 return self::fallbackTally($publicPath, $durablePath);
             }
-            $original = $read;
             $base = self::base($original, $durablePath, $trialsPath);
             $next = self::apply($base, $costUsd, $now);
-            $encoded = self::encode($next);
-            if ($encoded === null || !self::replace($fp, $encoded)) {
-                self::replace($fp, $original);
+            $bytes = self::encode($next);
+            if ($bytes === null || !self::writeLocked($fp, $publicPath, $bytes, $original)) {
                 return $base;
             }
-            @chmod($publicPath, 0664);
-            $bytes = $encoded;
-            $published = true;
         } catch (Throwable $e) {
             error_log('inkvoke try: spend public tally error: ' . $e->getMessage());
-            if (!$published) {
-                self::replace($fp, $original);
-            }
+            return $base;
         } finally {
             self::unlock($fp);
         }
 
-        if (!$published) {
-            return $base;
-        }
         self::mirror($durablePath, $bytes);
         return $next;
     }
@@ -162,9 +147,12 @@ final class LiveTrySpend
     private static function tallyFromBytes(string $raw): ?array
     {
         $data = json_decode($raw, true);
-        if (!is_array($data)) {
-            return null;
-        }
+        return is_array($data) ? self::tallyFromArray($data) : null;
+    }
+
+    /** @return array{total_usd: float, image_count: int, updated_at: int} */
+    private static function tallyFromArray(array $data): array
+    {
         return [
             'total_usd' => self::dollarsOf($data['total_usd'] ?? 0),
             'image_count' => self::wholeNumber($data['image_count'] ?? 0),
@@ -184,11 +172,15 @@ final class LiveTrySpend
 
     private static function readBytes(string $path): ?string
     {
-        if (!is_file($path) || !is_readable($path)) {
+        try {
+            if (!@is_file($path) || !@is_readable($path)) {
+                return null;
+            }
+            $raw = @file_get_contents($path);
+            return is_string($raw) ? $raw : null;
+        } catch (Throwable $e) {
             return null;
         }
-        $raw = @file_get_contents($path);
-        return is_string($raw) ? $raw : null;
     }
 
     /**
@@ -208,26 +200,19 @@ final class LiveTrySpend
         if (!is_array($data)) {
             return null;
         }
-        $count = self::wholeNumber($data['image_count'] ?? 0);
-        if ($count <= 0 && !self::amountIsPositive($data['total_usd'] ?? null)) {
+        $tally = self::tallyFromArray($data);
+        $amount = $data['total_usd'] ?? null;
+        $positive = is_numeric($amount) && (float) $amount > 0;
+        if ($tally['image_count'] <= 0 && !$positive) {
             return null;
         }
-        return self::tallyFromBytes($raw);
+        return $tally;
     }
 
     private static function dollarsOf(mixed $value): float
     {
-        if (is_int($value)) {
-            return (float) $value;
-        }
-        if (is_float($value)) {
-            return is_finite($value) ? $value : 0.0;
-        }
-        if (is_string($value) && is_numeric($value)) {
-            $number = (float) $value;
-            return is_finite($number) ? $number : 0.0;
-        }
-        return 0.0;
+        $number = is_numeric($value) ? (float) $value : 0.0;
+        return is_finite($number) ? $number : 0.0;
     }
 
     private static function wholeNumber(mixed $value): int
@@ -239,20 +224,6 @@ final class LiveTrySpend
             return (int) $value;
         }
         return 0;
-    }
-
-    private static function amountIsPositive(mixed $value): bool
-    {
-        if (is_int($value)) {
-            return $value > 0;
-        }
-        if (is_float($value)) {
-            return $value > 0;
-        }
-        if (is_string($value) && is_numeric($value)) {
-            return (float) $value > 0;
-        }
-        return false;
     }
 
     private static function added(?float $cost): float
@@ -303,16 +274,34 @@ final class LiveTrySpend
     }
 
     /** @param resource $fp */
-    private static function replace($fp, string $bytes): bool
+    private static function replace($fp, string $path, string $bytes): bool
     {
-        if (ftruncate($fp, 0) === false || rewind($fp) === false) {
+        try {
+            $length = strlen($bytes);
+            // Keep the original tail until the new bytes have been written and flushed.
+            return @rewind($fp)
+                && @fwrite($fp, $bytes) === $length
+                && @fflush($fp)
+                && @ftruncate($fp, $length);
+        } catch (Throwable $e) {
+            error_log('inkvoke try: spend write error at ' . $path . ': ' . $e->getMessage());
             return false;
         }
-        $written = fwrite($fp, $bytes);
-        if ($written !== strlen($bytes)) {
+    }
+
+    /** @param resource $fp */
+    private static function writeLocked($fp, string $path, string $bytes, string $original): bool
+    {
+        if (!self::replace($fp, $path, $bytes)) {
+            self::replace($fp, $path, $original);
             return false;
         }
-        return fflush($fp);
+        try {
+            @chmod($path, 0664);
+        } catch (Throwable $e) {
+            error_log('inkvoke try: spend chmod error at ' . $path . ': ' . $e->getMessage());
+        }
+        return true;
     }
 
     private static function mirror(string $path, string $bytes): void
@@ -322,16 +311,10 @@ final class LiveTrySpend
             return;
         }
         try {
-            rewind($fp);
-            $original = stream_get_contents($fp);
-            if (!is_string($original)) {
-                $original = '';
+            $original = @stream_get_contents($fp);
+            if ($original !== false) {
+                self::writeLocked($fp, $path, $bytes, $original);
             }
-            if (!self::replace($fp, $bytes)) {
-                self::replace($fp, $original);
-                return;
-            }
-            @chmod($path, 0664);
         } catch (Throwable $e) {
             error_log('inkvoke try: spend durable mirror error: ' . $e->getMessage());
         } finally {

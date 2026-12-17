@@ -63,6 +63,7 @@ salabim and Pillow in the browser to generate a genuine animation.
 | `private/resume_projections.php` | Projects the resume page to Markdown and PDF on request |
 | `private/check_resume.php` | Resume check: word parity, the two-page budget, and relative inputs |
 | `private/check_theme_toggle.js` | Headless Playwright check of theme toggle placement and the theme cycle |
+| `private/check_dossier.js` | Profile layout, typography, hiring links, and candidate footer assertions, using the theme check's browser/server |
 | `.htaccess` | Apache routing, redirects, and content-type configuration |
 
 `resume.stephens.page` should redirect to `https://stephens.page/resume/` so old
@@ -102,6 +103,62 @@ This preview does not reproduce Apache rewrites, PHP form handling, or
 post-specific native API services. Service setup instructions live with the
 relevant post, for example
 [`blog/the-animation-is-a-replay/server/`](blog/the-animation-is-a-replay/server/).
+
+After installing the Playwright dependencies below, run `node private/check_theme_toggle.js`
+for the offline theme and profile checks. Use `node private/check_theme_toggle.js --dossier`
+to check only the professional profile. Add `--webfonts` to load the production Google
+Fonts and verify their layout, including the Outcomes and Current work headings at
+desktop widths from 740 to 1280px in a 900px-high viewport. Font checks require network
+access; the default check also covers the fallback fonts offline.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and push to `main`, using
+the runner's own PHP CLI, Python 3, and Node:
+
+```bash
+git ls-files -z -- '*.php' | xargs -0 -n1 php -l
+for suite in tests/test_*.php; do php "$suite"; done
+python3 -m unittest discover --start-directory tests --pattern 'test_*.py'
+node --test tests/test_offline_support.cjs
+(cd blog/from-machine-code-to-ai-the-same-hello-world/server && python3 -m unittest test_execute)
+```
+
+`private/test_resume_projections.php` and `private/check_resume.php` need
+Chrome and run on the droplet; the Playwright checks above run by hand.
+
+### Social preview images
+
+Each Social preview is a 1200 × 630 screenshot under its page's `media/`
+directory, named `og-<sha256-prefix>.jpg`. About and Contact share the root
+`media/` directory and use `og-about-<sha256-prefix>.jpg` and
+`og-contact-<sha256-prefix>.jpg`.
+
+To publish a new post, add its card to the `notes-list` in `blog/index.html`.
+If its HTML is new and unstaged, run `git add -N -- blog/<slug>/index.html` so
+the preview commands can find it. The capture command adds the first image tags
+and JPEG. Run the same commands to refresh previews after a visual change.
+
+```bash
+npm ci --prefix private
+cd private && npx playwright install chromium && cd ..
+node private/og_previews.js --capture
+node private/og_previews.js
+```
+
+Capture and check cover Home, About, Contact, the blog index, and posts listed
+there. An unlisted blog page joins when it references its own Social preview or
+has a tracked JPEG in its Social preview location. Capture serves the checkout
+on loopback and waits for webfonts and visible images in light-theme Chromium.
+It publishes the JPEG before updating both image tags and removes prior
+page-owned previews once no page refers to them. Review and include the updated
+HTML and JPEGs when committing. Apache caches each JPEG URL as immutable for a
+year, so each changed image needs a new URL.
+
+Capture needs network access for fonts. The check runs offline and verifies the
+page-owned URLs and large-image Twitter card, HTTP status, JPEG type, fingerprints,
+dimensions, and retired palette colors. Run the command-level fixture tests
+without Chromium with `node --test tests/test_social_previews.cjs` after `npm ci`.
 
 ## Content conventions
 

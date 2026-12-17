@@ -18,22 +18,24 @@
     <meta property="og:description" content="Assume the agent will eventually do something wrong; build so the wrong thing is bounded, visible, and reversible. Six boundaries, one hard tradeoff, and a copyable checklist.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://stephens.page/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:image" content="https://stephens.page/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/media/og-bc3b6922cfa7.jpg">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Human-in-the-loop AI agents for legacy business systems">
     <meta name="twitter:description" content="Six boundaries, one hard tradeoff, and a copyable checklist for safe agents over legacy systems.">
+    <meta name="twitter:image" content="https://stephens.page/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/media/og-bc3b6922cfa7.jpg">
     <!-- Umami (self-hosted) - analytics + session replay -->
     <script defer src="https://analytics.stephens.page/script.js" data-website-id="e9c6630b-643d-4555-bcb0-2642266f5c8f" data-domains="stephens.page"></script>
     <script defer src="https://analytics.stephens.page/recorder.js" data-website-id="e9c6630b-643d-4555-bcb0-2642266f5c8f"></script>
     <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <style>
         :root {
-            --ink: #181512;
-            --brand: #9b4d24;
-            --muted: #625a52;
-            --surface: #ffffff;
-            --soft: #efe9df;
-            --rule: #d6d1c9;
-            --code-bg: #efe9df;
+            --ink: #111714;
+            --brand: #215239;
+            --muted: #4a5750;
+            --surface: #fcfdfc;
+            --soft: #eef2ef;
+            --rule: #cfd8d3;
+            --code-bg: #eef2ef;
         }
 
         * {
@@ -313,6 +315,8 @@
             <h2>The "do not automate" line</h2>
 
             <p>One rule survives every iteration, and I would adopt it before any of the technology: <strong>no agent approves, merges, deploys, pays, hires, fires, disciplines, denies service, or materially alters revenue-critical data without a named human gate.</strong> Write the list down and publish it where the people affected can read it. It converts "we use AI responsibly" from a slogan into a checkable claim: anyone can ask "who was the named human on this change?" and the audit boundary means there is always an answer.</p>
+
+            <p><em><strong>Update, October 27, 2026:</strong> The rules above describe the Manager Sandboxes, and they still hold there. For engineering&rsquo;s own coding agents I&rsquo;ve started to relax the merge gate, beginning with thirdshift&rsquo;s Architect runs, which run Matt Pocock&rsquo;s improve-codebase-architecture skill. Their pull requests now merge themselves once CI passes on the exact commit that was checked, unless a security finding or a protected path holds them for a human.</em></p>
 
             <h2>What this actually shipped</h2>
 

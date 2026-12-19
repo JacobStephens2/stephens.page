@@ -389,6 +389,7 @@ function notify_admin_new_image(array $env, array $info): void {
     if ($gallery && !empty($gallery['url']) && is_string($gallery['url'])) {
         $galleryUrl = $publicBase . '/' . ltrim($gallery['url'], '/');
     }
+    $gallerySectionUrl = $galleryUrl !== '' ? $publicBase . '/#gallery' : '';
     if ($gallery && !empty($gallery['id']) && is_string($gallery['id'])) {
         $galleryId = $gallery['id'];
     }
@@ -424,8 +425,8 @@ function notify_admin_new_image(array $env, array $info): void {
         . $spendHtml
         . $galleryHtml
         . '<p style="margin:12px 0 0"><a href="' . htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') . '">Manage on dashboard</a>'
-        . ($galleryUrl !== ''
-            ? ' · <a href="' . htmlspecialchars($publicBase, ENT_QUOTES, 'UTF-8') . '/#gallery">Community gallery</a>'
+        . ($gallerySectionUrl !== ''
+            ? ' · <a href="' . htmlspecialchars($gallerySectionUrl, ENT_QUOTES, 'UTF-8') . '">Community gallery</a>'
             : '')
         . ' · <a href="' . htmlspecialchars($publicBase, ENT_QUOTES, 'UTF-8') . '/#try">Live try</a></p>'
         . '</div>';
@@ -438,7 +439,7 @@ function notify_admin_new_image(array $env, array $info): void {
         . ($galleryUrl !== '' ? "Gallery: {$galleryUrl}\n" : '')
         . ($galleryId !== '' ? "Gallery id: {$galleryId}\n" : '')
         . "Dashboard: {$dashboardUrl}\n"
-        . ($galleryUrl !== '' ? "{$publicBase}/#gallery\n" : '');
+        . ($gallerySectionUrl !== '' ? "{$gallerySectionUrl}\n" : '');
 
     $payload = [
         'from'     => $fromName . ' <' . $fromEmail . '>',

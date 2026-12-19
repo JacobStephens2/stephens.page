@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/locked_file.php';
+
 /** Publishes Live try images to the manifest shared with the Dashboard. */
 final class CommunityGallery
 {
@@ -98,10 +100,19 @@ final class CommunityGallery
             error_log('inkvoke try: cannot read gallery manifest');
             return null;
         }
-        $data = $original === '' ? (object) ['items' => []] : json_decode($original, flags: JSON_THROW_ON_ERROR);
+        $manifestJson = $original === '' ? "{\n    \"items\": []\n}\n" : $original;
+        $data = json_decode($manifestJson, flags: JSON_BIGINT_AS_STRING | JSON_THROW_ON_ERROR);
         if (!$data instanceof stdClass || !is_array($data->items ?? null)) {
             error_log('inkvoke try: invalid gallery manifest');
             return null;
+        }
+        [$beforeItems, $itemJson, $afterItems] = self::splitManifest($manifestJson, count($data->items));
+        $originalItems = [];
+        foreach ($data->items as $index => $item) {
+            if (!$item instanceof stdClass) {
+                throw new UnexpectedValueException('invalid gallery manifest item');
+            }
+            $originalItems[spl_object_id($item)] = $itemJson[$index];
         }
 
         $now = time();
@@ -125,10 +136,11 @@ final class CommunityGallery
         if ($data->items[0]->id !== $id) {
             return null;
         }
-        $encoded = json_encode(
-            $data,
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR
-        ) . "\n";
+        $encodedItems = [];
+        foreach ($data->items as $item) {
+            $encodedItems[] = '        ' . ($originalItems[spl_object_id($item)] ?? self::encodeNewItem($item));
+        }
+        $encoded = $beforeItems . "[\n" . implode(",\n", $encodedItems) . "\n    ]" . $afterItems;
 
         $imagePath = $directory . '/' . $filename;
         if (!self::writeImage($imagePath, $bytes)) {
@@ -137,7 +149,7 @@ final class CommunityGallery
         }
         if (!self::replaceManifest($manifest, $encoded)) {
             error_log('inkvoke try: failed writing gallery manifest');
-            if (self::replaceManifest($manifest, $original)) {
+            if (self::manifestIsUnchanged($manifest, $original) || self::replaceManifest($manifest, $original)) {
                 self::unlinkImage($imagePath);
             } else {
                 error_log('inkvoke try: failed restoring gallery manifest');
@@ -149,8 +161,63 @@ final class CommunityGallery
         return $entry;
     }
 
-    /** @param list<mixed> $items
-     *  @return array{list<stdClass>, list<stdClass>}
+    /**
+     * Find byte ranges in a validated manifest so retained fields keep their original JSON values.
+     * Quoted strings are whole tokens, including any structural characters they contain.
+     *
+     * @return array{string, list<string>, string}
+     */
+    private static function splitManifest(string $json, int $itemCount): array
+    {
+        preg_match_all('~"(?:[^"\\\\]++|\\\\.)*+"|[][{}:]~s', $json, $matches, PREG_OFFSET_CAPTURE);
+        $tokens = $matches[0];
+        $depth = 0;
+        $start = null;
+        $end = null;
+        $itemStart = null;
+        $items = [];
+        foreach ($tokens as $index => [$token, $offset]) {
+            if ($depth === 1 && $token[0] === '"' && ($tokens[$index + 1][0] ?? null) === ':'
+                && ($tokens[$index + 2][0] ?? null) === '[' && json_decode($token) === 'items'
+            ) {
+                $start = $tokens[$index + 2][1];
+                $end = null;
+                $items = [];
+            }
+            if ($start !== null && $end === null && $offset > $start) {
+                if ($depth === 2 && $token === '{') {
+                    $itemStart = $offset;
+                } elseif ($depth === 3 && $token === '}' && $itemStart !== null) {
+                    $items[] = substr($json, $itemStart, $offset + 1 - $itemStart);
+                    $itemStart = null;
+                } elseif ($depth === 2 && $token === ']') {
+                    $end = $offset + 1;
+                }
+            }
+            if ($token === '[' || $token === '{') {
+                $depth++;
+            } elseif ($token === ']' || $token === '}') {
+                $depth--;
+            }
+        }
+        if ($start === null || $end === null || count($items) !== $itemCount) {
+            throw new UnexpectedValueException('invalid gallery manifest item list');
+        }
+        return [substr($json, 0, $start), $items, substr($json, $end)];
+    }
+
+    private static function encodeNewItem(stdClass $item): string
+    {
+        $json = json_encode(
+            $item,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR
+        );
+        return str_replace("\n", "\n        ", $json);
+    }
+
+    /**
+     * @param list<stdClass> $items
+     * @return array{list<stdClass>, list<stdClass>}
      */
     private static function retainItems(array $items): array
     {
@@ -158,9 +225,6 @@ final class CommunityGallery
         $pinned = [];
         $unpinned = [];
         foreach ($items as $item) {
-            if (!$item instanceof stdClass) {
-                throw new UnexpectedValueException('invalid gallery manifest item');
-            }
             $id = $item->id ?? '';
             $id = is_scalar($id) ? (string) $id : '';
             if ($id !== '') {
@@ -199,7 +263,11 @@ final class CommunityGallery
             }
         }
         if ($complete) {
-            @chmod($path, 0664);
+            try {
+                @chmod($path, 0664);
+            } catch (Throwable $error) {
+                error_log('inkvoke try: gallery image chmod error: ' . $error->getMessage());
+            }
         }
         return $complete;
     }
@@ -208,20 +276,27 @@ final class CommunityGallery
     private static function replaceManifest($manifest, string $bytes): bool
     {
         try {
-            $length = strlen($bytes);
-            // Keep the old tail until the replacement has been written and flushed in full.
-            return @rewind($manifest)
-                && @fwrite($manifest, $bytes) === $length
-                && @fflush($manifest)
-                && @ftruncate($manifest, $length);
+            return replace_locked_file_contents($manifest, $bytes);
         } catch (Throwable $error) {
             error_log('inkvoke try: gallery manifest write error: ' . $error->getMessage());
             return false;
         }
     }
 
-    /** @param list<stdClass> $retained
-     *  @param list<stdClass> $pruned
+    /** @param resource $manifest */
+    private static function manifestIsUnchanged($manifest, string $original): bool
+    {
+        try {
+            return @stream_get_contents($manifest, offset: 0) === $original;
+        } catch (Throwable $error) {
+            error_log('inkvoke try: cannot verify gallery manifest: ' . $error->getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * @param list<stdClass> $retained
+     * @param list<stdClass> $pruned
      */
     private static function pruneImages(string $directory, array $retained, array $pruned): void
     {
@@ -244,17 +319,16 @@ final class CommunityGallery
             ) {
                 continue;
             }
-            $path = $directory . '/' . $file;
-            if (is_file($path)) {
-                self::unlinkImage($path);
-            }
+            self::unlinkImage($directory . '/' . $file);
         }
     }
 
     private static function unlinkImage(string $path): void
     {
         try {
-            @unlink($path);
+            if (@is_file($path)) {
+                @unlink($path);
+            }
         } catch (Throwable $error) {
             error_log('inkvoke try: gallery image cleanup error: ' . $error->getMessage());
         }

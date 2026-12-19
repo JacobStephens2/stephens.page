@@ -3,18 +3,22 @@
 import base64
 import fcntl
 import json
+import os
 import select
+import shutil
 import subprocess
 import tempfile
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from struct import unpack_from
+from zlib import crc32
 
 
 ROOT = Path(__file__).resolve().parents[1]
 PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
 )
 PUBLISH = r"""
 require 'inkvoke/community_gallery.php';
@@ -34,7 +38,7 @@ def publication_input(image=PNG, prompt="a paper boat", by="", cost=None):
     return json.dumps([base64.b64encode(image).decode(), prompt, by, cost])
 
 
-def run_publication(gallery, image=PNG, prompt="a paper boat", by="", cost=None, limit=None):
+def publish(gallery, image=PNG, prompt="a paper boat", by="", cost=None, limit=None):
     command = ["php", "-r", PUBLISH, "--", str(gallery)]
     if limit is not None:
         command.append(str(limit))
@@ -44,12 +48,7 @@ def run_publication(gallery, image=PNG, prompt="a paper boat", by="", cost=None,
     )
     if result.returncode:
         raise AssertionError(f"PHP publication exited {result.returncode}\n{result.stderr}")
-    return json.loads(result.stdout), result.stderr
-
-
-def publish(gallery, **kwargs):
-    entry, _ = run_publication(gallery, **kwargs)
-    return entry
+    return json.loads(result.stdout)
 
 
 def item(id, **fields):
@@ -81,7 +80,16 @@ class CommunityGalleryTests(unittest.TestCase):
             "prompt": "é" * 158, "by": "anonymous", "ts": entry["ts"], "model": "gpt-image-2",
             "quality": "medium", "size": "1024x1024", "cost_usd": 0.025,
         })
-        self.assertEqual((self.gallery / entry["file"]).read_bytes(), PNG)
+        image = (self.gallery / entry["file"]).read_bytes()
+        self.assertEqual(image, PNG)
+        offset = 8
+        while offset < len(image):
+            length, = unpack_from(">I", image, offset)
+            end = offset + 8 + length
+            chunk = image[offset + 4:end]
+            expected, = unpack_from(">I", image, end)
+            self.assertEqual(crc32(chunk), expected, f"bad PNG checksum in {chunk[:4]!r}")
+            offset = end + 4
         published, seed = self.read_manifest()["items"]
         self.assertEqual(published, entry)
         self.assertEqual(seed["id"], "lighthouse")
@@ -109,13 +117,11 @@ class CommunityGalleryTests(unittest.TestCase):
         lighthouse = item("lighthouse", url="lighthouse.png", hidden=True, metadata={})
         moderated = item("first", hidden=True, ts=10, metadata={"0": "kept"})
         later = item("second", ts=20)
-        self.seed_manifest(
-            [lighthouse, moderated, later, item("first", hidden=False)],
+        # A large duplicate makes the replacement shorter than the original.
+        original = self.seed_manifest(
+            [lighthouse, moderated, later, item("first", hidden=False, notes=" " * 4096)],
             updated_at=123, settings={},
         )
-        # Padding forces the replacement to be shorter, so an old JSON tail would be visible.
-        with self.manifest.open("ab") as manifest:
-            manifest.write(b" " * 4096)
         inode = self.manifest.stat().st_ino
 
         entry = publish(self.gallery)
@@ -123,7 +129,27 @@ class CommunityGalleryTests(unittest.TestCase):
         self.assertEqual(self.read_manifest(), {
             "items": [entry, moderated, later, lighthouse], "updated_at": 123, "settings": {},
         })
+        self.assertLess(self.manifest.stat().st_size, len(original))
         self.assertEqual(self.manifest.stat().st_ino, inode)
+
+    def test_preserves_exact_numbers_in_manifest_and_retained_entries(self):
+        marker = 2**64 - 1
+        moderated = item("moderated", hidden=True, metadata={"external_id": marker, "notes": 'quoted "]}{'})
+        original = {
+            "metadata": {"items": [{"external_id": marker}]},
+            "items": [moderated],
+            "external_id": 9007199254740993123456,
+        }
+        self.gallery.mkdir()
+        manifest = json.dumps(original).replace('"items": [{"id":', r'"it\u0065ms": [{"id":')
+        self.manifest.write_text(manifest, encoding="utf-8")
+
+        entry = publish(self.gallery)
+
+        saved = self.read_manifest()
+        self.assertEqual(saved["items"][:2], [entry, moderated])
+        self.assertEqual(saved["external_id"], original["external_id"])
+        self.assertEqual(saved["metadata"], original["metadata"])
 
     def test_retention_keeps_pins_and_images_referenced_by_file_or_url(self):
         shared_file = item("shared-file")
@@ -187,16 +213,34 @@ class CommunityGalleryTests(unittest.TestCase):
         old_image.write_bytes(PNG)
         inode = self.manifest.stat().st_ino
 
-        # The compact original and PNG fit. The pretty-printed replacement exceeds the limit.
-        entry, stderr = run_publication(self.gallery, limit=len(original) + 20)
+        with tempfile.TemporaryDirectory() as directory:
+            reference = Path(directory)
+            reference_manifest = reference / "manifest.json"
+            reference_manifest.write_bytes(original)
+            self.assertIsNotNone(publish(reference))
+            limit = len(original) + 20
+            self.assertLess(max(len(PNG), len(original)), limit)
+            self.assertLess(limit, reference_manifest.stat().st_size)
 
-        self.assertIsNone(entry)
-        self.assertIn("failed writing gallery manifest", stderr)
-        self.assertNotIn("failed restoring gallery manifest", stderr)
+        self.assertIsNone(publish(self.gallery, limit=limit))
         self.assertEqual(self.manifest.read_bytes(), original)
         self.assertEqual(self.manifest.stat().st_ino, inode)
         self.assertEqual(old_image.read_bytes(), PNG)
         self.assertEqual(set(self.gallery.iterdir()), {self.manifest, old_image})
+
+    @unittest.skipUnless(shutil.which("strace"), "requires strace to inject manifest write errors")
+    def test_rejected_manifest_write_leaves_original_bytes_and_removes_new_image(self):
+        original = self.seed_manifest([])
+        result = subprocess.run(
+            ["strace", "-qq", "-o", os.devnull, "-P", str(self.manifest), "-e", "trace=write",
+             "-e", "inject=write:error=EIO:when=1+1", "php", "-r", PUBLISH, "--", str(self.gallery)],
+            input=publication_input(), cwd=ROOT, capture_output=True, text=True, timeout=5,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(json.loads(result.stdout))
+        self.assertEqual(self.manifest.read_bytes(), original)
+        self.assertEqual(list(self.gallery.iterdir()), [self.manifest])
 
     def test_publication_reads_moderation_changes_after_the_dashboard_unlocks(self):
         existing = item("moderated")

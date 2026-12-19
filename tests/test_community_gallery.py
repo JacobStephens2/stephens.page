@@ -151,6 +151,18 @@ class CommunityGalleryTests(unittest.TestCase):
         self.assertEqual(saved["external_id"], original["external_id"])
         self.assertEqual(saved["metadata"], original["metadata"])
 
+    def test_preserves_long_escaped_metadata(self):
+        metadata = {"notes": "x\n" * 1_000_000}
+        existing = item("existing")
+        self.seed_manifest([existing], metadata=metadata)
+
+        entry = publish(self.gallery)
+
+        self.assertIsNotNone(entry)
+        manifest = self.read_manifest()
+        self.assertEqual(manifest["items"][:2], [entry, existing])
+        self.assertEqual(manifest["metadata"], metadata)
+
     def test_retention_keeps_pins_and_images_referenced_by_file_or_url(self):
         shared_file = item("shared-file")
         shared_url = item("shared-url")

@@ -169,18 +169,16 @@ final class CommunityGallery
      */
     private static function splitManifest(string $json, int $itemCount): array
     {
-        preg_match_all('~"(?:[^"\\\\]++|\\\\.)*+"|[][{}:]~s', $json, $matches, PREG_OFFSET_CAPTURE);
-        $tokens = $matches[0];
         $depth = 0;
         $start = null;
         $end = null;
         $itemStart = null;
         $items = [];
-        foreach ($tokens as $index => [$token, $offset]) {
-            if ($depth === 1 && $token[0] === '"' && ($tokens[$index + 1][0] ?? null) === ':'
-                && ($tokens[$index + 2][0] ?? null) === '[' && json_decode($token) === 'items'
-            ) {
-                $start = $tokens[$index + 2][1];
+        $previous = '';
+        $beforePrevious = '';
+        foreach (self::manifestTokens($json) as $offset => $token) {
+            if ($depth === 1 && $token === '[' && $previous === ':' && json_decode($beforePrevious) === 'items') {
+                $start = $offset;
                 $end = null;
                 $items = [];
             }
@@ -199,11 +197,38 @@ final class CommunityGallery
             } elseif ($token === ']' || $token === '}') {
                 $depth--;
             }
+            $beforePrevious = $previous;
+            $previous = $token;
         }
         if ($start === null || $end === null || count($items) !== $itemCount) {
             throw new UnexpectedValueException('invalid gallery manifest item list');
         }
         return [substr($json, 0, $start), $items, substr($json, $end)];
+    }
+
+    /** @return Generator<int, string> Structural tokens and whole strings from validated JSON. */
+    private static function manifestTokens(string $json): Generator
+    {
+        $length = strlen($json);
+        $offset = 0;
+        while ($offset < $length) {
+            $start = $offset + strcspn($json, '"[]{}:', $offset);
+            if ($start === $length) {
+                break;
+            }
+            $offset = $start + 1;
+            if ($json[$start] === '"') {
+                // A backslash escapes the next byte, including a quote or another backslash.
+                while (true) {
+                    $offset += strcspn($json, "\"\\", $offset);
+                    if ($json[$offset++] === '"') {
+                        break;
+                    }
+                    $offset++;
+                }
+            }
+            yield $start => substr($json, $start, $offset - $start);
+        }
     }
 
     private static function encodeNewItem(stdClass $item): string

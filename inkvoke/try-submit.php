@@ -11,6 +11,7 @@
  * (Turnstile + IP rate limits still apply). Shareable URL: /inkvoke/?invite=<token>
  */
 
+require_once __DIR__ . '/community_gallery.php';
 require_once __DIR__ . '/live_try_admission.php';
 require_once __DIR__ . '/live_try_spend.php';
 
@@ -22,12 +23,10 @@ header('Cache-Control: no-store');
 
 const TRIALS_PATH = '/var/lib/gpt-image/trials.jsonl';
 const GALLERY_DIR = __DIR__ . '/gallery';
-const GALLERY_MANIFEST = GALLERY_DIR . '/manifest.json';
 /** Public running tally of live-try OpenAI spend (survives gallery pruning). */
 const SPEND_PATH = GALLERY_DIR . '/spend.json';
 /** Durable copy under /var/lib (same totals; public file is for the page). */
 const SPEND_PATH_LIB = '/var/lib/gpt-image/spend.json';
-const GALLERY_MAX_ITEMS = 48;
 const MAX_PROMPT = 2000;
 const MIN_PROMPT = 3;
 const MAX_EMAIL = 254;
@@ -355,231 +354,6 @@ function openai_generate(string $apiKey, string $prompt): array {
 }
 
 /**
- * Seed entries always present in the public gallery (not under gallery/ disk pruning).
- *
- * @return list<array<string, mixed>>
- */
-function gallery_seed_items(): array {
-    return [
-        [
-            'id' => 'lighthouse',
-            'file' => 'lighthouse.png',
-            'url' => 'lighthouse.png',
-            'prompt' => 'a lighthouse in a storm, gouache',
-            'by' => 'Jacob Stephens',
-            'ts' => 1753830660,
-            'pinned' => true,
-            'model' => 'gpt-image-2',
-            'quality' => 'high',
-            'size' => '1536x1024',
-            'cost_usd' => null,
-        ],
-    ];
-}
-
-function gallery_item_is_pinned(array $item): bool {
-    if (!empty($item['pinned'])) {
-        return true;
-    }
-    $id = (string) ($item['id'] ?? '');
-    return $id === 'lighthouse';
-}
-
-/**
- * Ensure seed items exist; de-dupe by id (first wins - keeps newer unshifted gens).
- *
- * @param list<array<string, mixed>> $items
- * @return list<array<string, mixed>>
- */
-function ensure_gallery_seeds(array $items): array {
-    $seen = [];
-    $out = [];
-    foreach ($items as $it) {
-        if (!is_array($it)) {
-            continue;
-        }
-        $id = (string) ($it['id'] ?? '');
-        if ($id !== '' && isset($seen[$id])) {
-            continue;
-        }
-        if ($id !== '') {
-            $seen[$id] = true;
-        }
-        $out[] = $it;
-    }
-    foreach (gallery_seed_items() as $seed) {
-        $id = (string) ($seed['id'] ?? '');
-        if ($id !== '' && isset($seen[$id])) {
-            continue;
-        }
-        if ($id !== '') {
-            $seen[$id] = true;
-        }
-        $out[] = $seed;
-    }
-    return $out;
-}
-
-/**
- * Keep newest unpinned items within max, always retaining pinned seeds.
- * Returns [kept_items, items_to_remove_from_disk].
- *
- * @param list<array<string, mixed>> $items
- * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
- */
-function prune_gallery_items(array $items, int $max): array {
-    $pinned = [];
-    $rest = [];
-    foreach ($items as $it) {
-        if (gallery_item_is_pinned($it)) {
-            $pinned[] = $it;
-        } else {
-            $rest[] = $it;
-        }
-    }
-    $keepRest = max(0, $max - count($pinned));
-    $toRemove = array_slice($rest, $keepRest);
-    $keptRest = array_slice($rest, 0, $keepRest);
-    // Newest first for live gens; pinned seeds after (typically older).
-    return [array_merge($keptRest, $pinned), $toRemove];
-}
-
-/**
- * Only unlink files that live under gallery/ (never root seeds like lighthouse.png).
- */
-function gallery_maybe_unlink_file(array $old): void {
-    if (gallery_item_is_pinned($old)) {
-        return;
-    }
-    $url = (string) ($old['url'] ?? '');
-    $oldFile = (string) ($old['file'] ?? '');
-    // Must be a gallery/ path with a safe filename.
-    if ($url !== '' && !str_starts_with($url, 'gallery/')) {
-        return;
-    }
-    if ($oldFile === '' || !preg_match('/^[a-zA-Z0-9._-]+\.(png|jpg|jpeg|webp)$/', $oldFile)) {
-        return;
-    }
-    if (str_contains($oldFile, '..') || str_contains($oldFile, '/')) {
-        return;
-    }
-    $oldPath = GALLERY_DIR . '/' . $oldFile;
-    if (is_file($oldPath)) {
-        @unlink($oldPath);
-    }
-}
-
-/**
- * Persist a successful generation into the public community gallery.
- * No email is stored. Optional public display name ($by). Keeps newest + pinned seeds.
- * Returns public relative paths or null on failure.
- */
-function save_to_gallery(string $b64, string $prompt, ?float $costUsd = null, string $by = 'anonymous'): ?array {
-    if (!is_dir(GALLERY_DIR)) {
-        if (!@mkdir(GALLERY_DIR, 0775, true) && !is_dir(GALLERY_DIR)) {
-            error_log('inkvoke try: cannot create gallery dir');
-            return null;
-        }
-    }
-    if (!is_writable(GALLERY_DIR)) {
-        error_log('inkvoke try: gallery dir not writable');
-        return null;
-    }
-
-    $bytes = base64_decode($b64, true);
-    if ($bytes === false || strlen($bytes) < 64) {
-        return null;
-    }
-    // Basic PNG magic check (OpenAI returns png for this endpoint).
-    if (substr($bytes, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-        // Still allow jpeg/webp if magic matches; otherwise reject.
-        $isJpeg = str_starts_with($bytes, "\xff\xd8\xff");
-        $isWebp = str_starts_with($bytes, 'RIFF') && str_contains(substr($bytes, 0, 16), 'WEBP');
-        if (!$isJpeg && !$isWebp) {
-            error_log('inkvoke try: gallery reject non-image payload');
-            return null;
-        }
-        $ext = $isJpeg ? 'jpg' : 'webp';
-    } else {
-        $ext = 'png';
-    }
-
-    $id = gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4));
-    if (!preg_match('/^[a-zA-Z0-9-]+$/', $id)) {
-        return null;
-    }
-    $filename = $id . '.' . $ext;
-    $path = GALLERY_DIR . '/' . $filename;
-    if (@file_put_contents($path, $bytes, LOCK_EX) === false) {
-        error_log('inkvoke try: failed writing gallery image');
-        return null;
-    }
-    @chmod($path, 0664);
-
-    $by = sanitize_display_name($by);
-    // Prompt was already sanitized at the gate; re-bound for public manifest (plain text only).
-    $publicPrompt = mb_substr($prompt, 0, 160);
-    $publicPrompt = str_replace(['<', '>', '`'], '', $publicPrompt);
-    $publicPrompt = trim($publicPrompt);
-
-    $entry = [
-        'id' => $id,
-        'file' => $filename,
-        'url' => 'gallery/' . $filename,
-        'prompt' => $publicPrompt,
-        'by' => $by,
-        'ts' => time(),
-        'model' => 'gpt-image-2',
-        'quality' => 'medium',
-        'size' => '1024x1024',
-        'cost_usd' => $costUsd,
-    ];
-
-    $fp = @fopen(GALLERY_MANIFEST, 'c+');
-    if ($fp === false) {
-        return $entry; // image saved; manifest update best-effort
-    }
-    try {
-        if (!flock($fp, LOCK_EX)) {
-            fclose($fp);
-            return $entry;
-        }
-        $raw = stream_get_contents($fp);
-        $data = json_decode((string) $raw, true);
-        if (!is_array($data) || !isset($data['items']) || !is_array($data['items'])) {
-            $data = ['items' => []];
-        }
-        array_unshift($data['items'], $entry);
-        $data['items'] = ensure_gallery_seeds($data['items']);
-        [$kept, $toRemove] = prune_gallery_items($data['items'], GALLERY_MAX_ITEMS);
-        $data['items'] = $kept;
-        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-        if ($json !== false) {
-            ftruncate($fp, 0);
-            rewind($fp);
-            fwrite($fp, $json . "\n");
-            fflush($fp);
-        }
-        flock($fp, LOCK_UN);
-        fclose($fp);
-
-        foreach ($toRemove as $old) {
-            if (is_array($old)) {
-                gallery_maybe_unlink_file($old);
-            }
-        }
-    } catch (Throwable $e) {
-        error_log('inkvoke try: gallery manifest error: ' . $e->getMessage());
-        if (is_resource($fp)) {
-            @flock($fp, LOCK_UN);
-            @fclose($fp);
-        }
-    }
-
-    return $entry;
-}
-
-/**
  * Email Jacob when a live-try image succeeds (Resend). Best-effort: never fails the user request.
  *
  * @param array{email: string, prompt: string, cost_usd: ?float, cost_line: string, latency_ms: int, gallery: ?array, spend: ?array, b64: string} $info
@@ -650,7 +424,9 @@ function notify_admin_new_image(array $env, array $info): void {
         . $spendHtml
         . $galleryHtml
         . '<p style="margin:12px 0 0"><a href="' . htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') . '">Manage on dashboard</a>'
-        . ' · <a href="' . htmlspecialchars($publicBase, ENT_QUOTES, 'UTF-8') . '/#gallery">Community gallery</a>'
+        . ($galleryUrl !== ''
+            ? ' · <a href="' . htmlspecialchars($publicBase, ENT_QUOTES, 'UTF-8') . '/#gallery">Community gallery</a>'
+            : '')
         . ' · <a href="' . htmlspecialchars($publicBase, ENT_QUOTES, 'UTF-8') . '/#try">Live try</a></p>'
         . '</div>';
 
@@ -662,7 +438,7 @@ function notify_admin_new_image(array $env, array $info): void {
         . ($galleryUrl !== '' ? "Gallery: {$galleryUrl}\n" : '')
         . ($galleryId !== '' ? "Gallery id: {$galleryId}\n" : '')
         . "Dashboard: {$dashboardUrl}\n"
-        . "{$publicBase}/#gallery\n";
+        . ($galleryUrl !== '' ? "{$publicBase}/#gallery\n" : '');
 
     $payload = [
         'from'     => $fromName . ' <' . $fromEmail . '>',
@@ -1043,14 +819,15 @@ if ($spend === null) {
     respond(false, 'Image generation returned an unreadable result. Please try again.', [], 502);
 }
 
-// Public community gallery (no email; optional display name). Best-effort.
-$gallery = save_to_gallery(
+// A successful Live try can still be downloaded when Community gallery publication fails.
+$gallery = CommunityGallery::publish(
+    GALLERY_DIR,
     $b64,
     $prompt,
-    isset($cost['cost_usd']) ? (float) $cost['cost_usd'] : null,
-    $displayName
+    $displayName,
+    $cost['cost_usd']
 );
-if ($gallery) {
+if ($gallery !== null) {
     log_trial(array_merge($baseEvent, [
         'event' => 'gallery',
         'ok' => true,

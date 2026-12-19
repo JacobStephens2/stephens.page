@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/locked_file.php';
+
 /**
  * Live-try spend. The one public operation records the running estimated cost
  * of a successful live try to the public tally and the durable copy.
@@ -277,12 +279,7 @@ final class LiveTrySpend
     private static function replace($fp, string $path, string $bytes): bool
     {
         try {
-            $length = strlen($bytes);
-            // Keep the original tail until the new bytes have been written and flushed.
-            return @rewind($fp)
-                && @fwrite($fp, $bytes) === $length
-                && @fflush($fp)
-                && @ftruncate($fp, $length);
+            return replace_locked_file_contents($fp, $bytes);
         } catch (Throwable $e) {
             error_log('inkvoke try: spend write error at ' . $path . ': ' . $e->getMessage());
             return false;

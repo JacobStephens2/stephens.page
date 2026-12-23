@@ -14,7 +14,7 @@
     <title>Chart35 - Case Study | Jacob Stephens</title>
     <meta name="description" content="Case study: Chart35, a privacy-first fertility-cycle charting app for the Creighton Model - local-first PWA, auto-computed CrMS stamps, and end-to-end encrypted sync where the server only ever stores ciphertext.">
     <meta property="og:title" content="Chart35 - Case Study | Jacob Stephens">
-    <meta property="og:description" content="A privacy-first, local-first CrMS charting app with end-to-end encrypted sync. The server never sees plaintext health data.">
+    <meta property="og:description" content="A privacy-first, local-first CrMS charting app with end-to-end encrypted sync. The server can't read a synced chart.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://stephens.page/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/">
     <meta property="og:image" content="https://stephens.page/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/media/og-1c7879ce7a84.jpg">
@@ -175,13 +175,13 @@
                 <div class="hero-card">
                     <div class="eyebrow">Case Study &#183; Chart35 &#183; 2026</div>
                     <h1>A privacy-first fertility chart, encrypted on your device.</h1>
-                    <p class="hero-copy">Chart35 (<a href="https://chart35.com" style="color:inherit;border-bottom:1px solid currentColor">chart35.com</a>) is a fertility-cycle charting app for the Creighton Model FertilityCare System. It is local-first, works offline, auto-computes the method's stamps and codes, and - when you sync - encrypts everything on your device so the server only ever stores ciphertext.</p>
+                    <p class="hero-copy">Chart35 (<a href="https://chart35.com" style="color:inherit;border-bottom:1px solid currentColor">chart35.com</a>) is a fertility-cycle charting app for the Creighton Model FertilityCare System. It is local-first, works offline, auto-computes the method's stamps and codes, and - when you sync - encrypts your chart on your device, so the server stores only ciphertext.</p>
                 </div>
                 <aside class="hero-notes">
                     <ul>
                         <li><strong>Role</strong> Solo designer &amp; engineer</li>
-                        <li><strong>Stack</strong> TypeScript, Vite, Dexie/IndexedDB, Web Crypto, Capacitor (Android)</li>
-                        <li><strong>Users</strong> Found organically through search; used by real people beyond me</li>
+                        <li><strong>Stack</strong> TypeScript, Vite, Dexie/IndexedDB, Web Crypto, Capacitor (iOS and Android), Tauri (macOS and Windows)</li>
+                        <li><strong>Users</strong> More than 200 accounts and paying subscribers as of December 2026, found organically through search</li>
                         <li><strong>Live &amp; open</strong> <a href="https://chart35.com" target="_blank" rel="noopener">chart35.com</a> &#183; <a href="https://github.com/JacobStephens2/chart35-showcase" target="_blank" rel="noopener">architecture showcase</a> &#183; <a href="https://www.npmjs.com/package/@stephenspage/webcrypto-envelope" target="_blank" rel="noopener">webcrypto-envelope</a></li>
                     </ul>
                 </aside>
@@ -190,7 +190,7 @@
             <section class="section">
                 <div class="section-heading">
                     <h2>How it works</h2>
-                    <p>The trust boundary is the whole point: plaintext never leaves the device.</p>
+                    <p>The trust boundary is the whole point: the server can't read a synced chart. Importing a photo of a paper chart is the one exception.</p>
                 </div>
                 <div class="cs-diagram"><svg viewBox="0 0 980 470" role="img" aria-label="Chart35 architecture: device-side plaintext and encryption, server stores ciphertext only">
   <defs>
@@ -210,7 +210,7 @@
   </defs>
 
   <!-- device group -->
-  <text x="20" y="34" class="lbl">YOUR DEVICE &#160;·&#160; BROWSER (PWA) / ANDROID</text>
+  <text x="20" y="34" class="lbl">YOUR DEVICE &#160;·&#160; BROWSER / PHONE / DESKTOP</text>
   <rect class="grp" x="20" y="44" width="560" height="386" rx="12"></rect>
 
   <rect class="box" x="44" y="70" width="240" height="50" rx="10"></rect>
@@ -231,11 +231,11 @@
 
   <rect class="box" x="44" y="338" width="512" height="58" rx="10"></rect>
   <text x="60" y="363" class="tb">Service worker (PWA)</text>
-  <text x="60" y="382" class="tm">offline-always; installable; Capacitor wraps the same app on Android</text>
+  <text x="60" y="382" class="tm">offline-always; installable; Capacitor wraps the same app on iOS and Android</text>
 
   <!-- trust boundary -->
   <line class="bnd" x1="610" y1="40" x2="610" y2="432"></line>
-  <text x="624" y="34" class="lbl">HTTPS - CIPHERTEXT ONLY</text>
+  <text x="624" y="34" class="lbl">SYNC - CIPHERTEXT ONLY</text>
 
   <!-- server group -->
   <text x="640" y="34" class="lbl" style="opacity:0"> </text>
@@ -246,7 +246,7 @@
   <text x="680" y="170" class="tb">Node + Express + JWT</text><text x="680" y="187" class="tm">accounts, email verification</text>
 
   <rect class="box" x="664" y="216" width="272" height="58" rx="10"></rect>
-  <text x="680" y="241" class="tb">SQLite - encrypted blobs only</text><text x="680" y="259" class="tm">server never sees plaintext health data</text>
+  <text x="680" y="241" class="tb">SQLite - encrypted blobs only</text><text x="680" y="259" class="tm">the server can't read synced charts</text>
 
   <rect class="box" x="664" y="292" width="272" height="52" rx="10"></rect>
   <text x="680" y="316" class="tb">Transactional email</text><text x="680" y="333" class="tm">verification, password reset</text>
@@ -275,7 +275,7 @@
             <section class="section">
                 <div class="section-heading">
                     <h2>Engineering highlights</h2>
-                    <p>Four pieces, each problem &rarr; approach &rarr; outcome.</p>
+                    <p>Six pieces, each problem &rarr; approach &rarr; outcome.</p>
                 </div>
 
                 <div class="cs-highlight">
@@ -288,14 +288,14 @@
                 <div class="cs-highlight">
                     <h3>End-to-end encrypted sync</h3>
                     <span class="cs-line"><strong>Problem.</strong> Cross-device backup is useful, but the server must never read a user's observations.</span>
-                    <span class="cs-line"><strong>Approach.</strong> A passphrase-derived key (PBKDF2) encrypts payloads with AES-256-GCM via the Web Crypto API, on the device. Only ciphertext crosses the network; the server stores encrypted blobs under its own at-rest protection.</span>
-                    <span class="cs-line"><strong>Outcome.</strong> Even a fully compromised server yields opaque ciphertext. In-app Delete Account wipes the server row, encrypted blobs, share tokens, and on-device cache in one transaction.</span>
+                    <span class="cs-line"><strong>Approach.</strong> A passphrase-derived key (PBKDF2) encrypts payloads with AES-256-GCM via the Web Crypto API, on the device. Only ciphertext is synced; the server stores encrypted blobs under its own at-rest protection.</span>
+                    <span class="cs-line"><strong>Outcome.</strong> A copy of the sync database yields chart ciphertext, not observations. In-app Delete Account wipes the server row, encrypted blobs, share tokens, and on-device cache in one transaction.</span>
                 </div>
 
                 <div class="cs-highlight">
                     <h3>Local-first, offline-always</h3>
                     <span class="cs-line"><strong>Problem.</strong> A daily tracker has to be instant and work with no connection and no account.</span>
-                    <span class="cs-line"><strong>Approach.</strong> IndexedDB (via Dexie) is the source of truth; the app is an installable PWA with a service worker, plus a Capacitor wrapper on Android. Accounts and sync are purely additive.</span>
+                    <span class="cs-line"><strong>Approach.</strong> IndexedDB (via Dexie) is the source of truth; the app is an installable PWA with a service worker, plus Capacitor apps on iOS and Android. Accounts and sync are purely additive.</span>
                     <span class="cs-line"><strong>Outcome.</strong> Offline is the normal mode, not a degraded one; you can log an entire cycle in airplane mode.</span>
                 </div>
 
@@ -304,6 +304,20 @@
                     <span class="cs-line"><strong>Problem.</strong> Users need to show their chart to a FertilityCare Practitioner without handing over their account.</span>
                     <span class="cs-line"><strong>Approach.</strong> A separate read-only entry point renders a filtered chart from a time-limited share link - no write access, and it expires.</span>
                     <span class="cs-line"><strong>Outcome.</strong> Practitioners review the chart in a browser; the link can't mutate data and lapses on its own.</span>
+                </div>
+
+                <div class="cs-highlight">
+                    <h3>Couple Sharing</h3>
+                    <span class="cs-line"><strong>Problem.</strong> Couples chart together, but sharing one password means sharing one account.</span>
+                    <span class="cs-line"><strong>Approach.</strong> Released in October 2026. The chart is re-encrypted under a fresh key, and access is sealed to the other person's public key, so each account opens the chart with its own password. Competing offline edits to one day are settled by a fixed rule, and both people see both versions.</span>
+                    <span class="cs-line"><strong>Outcome.</strong> Two accounts, one encrypted chart, and one subscription covering both. The server never holds a key that opens it.</span>
+                </div>
+
+                <div class="cs-highlight">
+                    <h3>Importing a paper chart, the one exception</h3>
+                    <span class="cs-line"><strong>Problem.</strong> People arrive with months of paper charts, and retyping them is slow.</span>
+                    <span class="cs-line"><strong>Approach.</strong> The app crops out the name header, strips the photo's metadata, and sends nothing until the person taps Send photo to OpenAI. The photo passes through the server, which holds it in memory only. OpenAI doesn't train on it and may keep it for up to 30 days to monitor for abuse.</span>
+                    <span class="cs-line"><strong>Outcome.</strong> The person checks every row before anything is saved. Chart35 stores neither the photo nor the reading.</span>
                 </div>
             </section>
 
@@ -317,7 +331,8 @@
                     <div class="cs-row"><b>Dexie / IndexedDB</b> - local-first source of truth, so the app works fully offline and the network is optional.</div>
                     <div class="cs-row"><b>Web Crypto - PBKDF2 + AES-256-GCM</b> - end-to-end encryption so the server is untrusted for health data, not just "encrypted at rest." The web client uses the published <a href="https://www.npmjs.com/package/@stephenspage/webcrypto-envelope" target="_blank" rel="noopener">@stephenspage/webcrypto-envelope</a> package.</div>
                     <div class="cs-row"><b>vite-plugin-pwa</b> - installable, offline-capable, with a service worker caching the shell.</div>
-                    <div class="cs-row"><b>Capacitor (Android)</b> - a native wrapper over chart35.com, shipping to the Play Store from the same codebase.</div>
+                    <div class="cs-row"><b>Capacitor (iOS and Android)</b> - native wrappers over chart35.com, on the App Store and Google Play.</div>
+                    <div class="cs-row"><b>Tauri (macOS and Windows)</b> - desktop apps that bundle the same web code.</div>
                     <div class="cs-row"><b>Stripe + webhook-verify</b> - optional Chart35 Sync billing; signature checks use the published <a href="https://www.npmjs.com/package/@stephenspage/webhook-verify" target="_blank" rel="noopener">@stephenspage/webhook-verify</a> package.</div>
                 </div>
                 <p class="cs-note">Public surfaces: architecture and screenshots live in <a href="https://github.com/JacobStephens2/chart35-showcase" target="_blank" rel="noopener">chart35-showcase</a>. Production crypto and Stripe webhook verification dogfood the published packages <a href="https://www.npmjs.com/package/@stephenspage/webcrypto-envelope" target="_blank" rel="noopener">webcrypto-envelope</a> and <a href="https://www.npmjs.com/package/@stephenspage/webhook-verify" target="_blank" rel="noopener">webhook-verify</a>. An older AGPL web-client snapshot remains at <a href="https://github.com/JacobStephens2/Chart35Client" target="_blank" rel="noopener">Chart35Client</a> (archived; not the live deploy path). The sync server is private; the client talks to it only over documented HTTPS endpoints.</p>

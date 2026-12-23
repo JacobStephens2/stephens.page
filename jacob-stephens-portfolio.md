@@ -19,7 +19,7 @@ Software factories, the agent infrastructure around them, and the evidence behin
 
 An open-source Rust orchestrator that takes GitHub issues through implementation, review, and CI to pull requests, unattended.
 
-- Deterministic orchestration across six coding-agent harnesses.
+- Deterministic orchestration across seven coding-agent harnesses.
 - Dependency-aware parallel tickets in separate Git worktrees.
 - Standards and spec reviews, CI checks, and bounded repair loops.
 - Failed runs preserve their work for continuation; merging is explicitly configured.
@@ -405,7 +405,53 @@ Brand Presence
 
 ## Personal Projects
 
-A curated set of personal builds, selected for relevance to platform and AI agent infrastructure work. The full shelf of published apps lives at [stephens.page/apps](/apps.html).
+The products people use come first, then builds selected for relevance to platform and AI agent infrastructure work. The full shelf of published apps lives at [stephens.page/apps](/apps.html).
+
+### Chart35
+
+A fertility charting app for the Creighton Model. It works offline, computes the stamps, and encrypts synced charts on the device, so the server can't read them.
+
+**Why it matters**
+Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.
+
+**What stands out**
+Couples share one encrypted chart through separate accounts, without sharing a password. When two devices edit the same day offline, both versions are shown along with the one that was kept. TypeScript, Swift, and Kotlin versions of the charting rules are tested against the same cases. The one exception to the encryption is a paper-chart photo someone chooses to import, which goes through the server to OpenAI to be read.
+
+TypeScript
+Vite
+IndexedDB
+Web Crypto
+PWA
+Capacitor
+Swift
+Kotlin
+
+[Read the case study](/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/)
+[Visit Site](https://chart35.com)
+[Architecture showcase](https://github.com/JacobStephens2/chart35-showcase)
+[webcrypto-envelope](https://www.npmjs.com/package/@stephenspage/webcrypto-envelope)
+[webhook-verify](https://www.npmjs.com/package/@stephenspage/webhook-verify)
+
+### Nightloch
+
+Accountability software for someone who has chosen to stop looking at pornography. It only reports: it never blocks or hides anything, and never saves or sends a picture of the screen.
+
+**Why it matters**
+Filters and screenshot apps can be stepped around. Nightloch shows the person's partners when that happens: Tor or hidden windows on a Mac, a stopped monitor, or an app installed or removed on an Android phone. I compared six commercial products, and none documents detecting Tor or hidden windows on a Mac.
+
+**What stands out**
+Silence is a report too: if a monitored Mac stops checking in, the gap appears on the dashboard. A Swift agent, a Kotlin app, and one Cloudflare Worker with D1. Accounts are set up by request, and the Android app is in early testing.
+
+Swift
+Kotlin
+Cloudflare Workers
+D1
+macOS
+Android
+
+[Visit Site](https://nightloch.com/)
+[Code](https://github.com/JacobStephens2/nightloch)
+[Why it only reports](https://github.com/JacobStephens2/nightloch/blob/main/docs/adr/0001-report-only-silence-is-a-report.md)
 
 ### Voice Agent Scheduling
 
@@ -583,29 +629,6 @@ Capability URLs
 
 [Live site](https://sotto.stephens.page)
 [Repo](https://github.com/JacobStephens2/sotto)
-
-### Chart35
-
-A privacy-first fertility-cycle charting app for the Creighton Model - local-first and offline, with auto-computed CrMS stamps, end-to-end encrypted sync, and provider sharing.
-
-**Why it matters**
-Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.
-
-**What stands out**
-Local-first IndexedDB source of truth, end-to-end encrypted sync (the server stores ciphertext only), and faithful CrMS domain logic - not generic CRUD.
-
-TypeScript
-Vite
-IndexedDB
-Web Crypto
-PWA
-Capacitor
-
-[Read the case study](/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/)
-[Visit Site](https://chart35.com)
-[Architecture showcase](https://github.com/JacobStephens2/chart35-showcase)
-[webcrypto-envelope](https://www.npmjs.com/package/@stephenspage/webcrypto-envelope)
-[webhook-verify](https://www.npmjs.com/package/@stephenspage/webhook-verify)
 
 ### Cascade
 

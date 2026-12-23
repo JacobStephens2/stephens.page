@@ -589,7 +589,7 @@ Capability URLs
 A privacy-first fertility-cycle charting app for the Creighton Model - local-first and offline, with auto-computed CrMS stamps, end-to-end encrypted sync, and provider sharing.
 
 **Why it matters**
-Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. 83 iOS + 17 Android installs, 52 web accounts (40 verified, 47 synced) - App Store / Play / TestFlight, growth via organic search alone.
+Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.
 
 **What stands out**
 Local-first IndexedDB source of truth, end-to-end encrypted sync (the server stores ciphertext only), and faithful CrMS domain logic - not generic CRUD.

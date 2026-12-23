@@ -412,7 +412,7 @@ The products people use come first, then builds selected for relevance to platfo
 A fertility charting app for the Creighton Model. It works offline, computes the stamps, and encrypts synced charts on the device, so the server can't read them.
 
 **Why it matters**
-Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.
+Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 600 app downloads (517 on the App Store, 115 on Google Play) and more than 200 accounts as of December 2026, with paying subscribers; over 100 accounts synced a chart within 30 days. Also on the web, Mac, and Windows. About nine in ten App Store downloads came from App Store search.
 
 **What stands out**
 Couples share one encrypted chart through separate accounts, without sharing a password. When two devices edit the same day offline, both versions are shown along with the one that was kept. TypeScript, Swift, and Kotlin versions of the charting rules are tested against the same cases. The one exception to the encryption is a paper-chart photo someone chooses to import, which goes through the server to OpenAI to be read.

@@ -547,7 +547,7 @@
                             <p class="portfolio-summary">An open-source Rust orchestrator that takes GitHub issues through implementation, review, and CI to pull requests, unattended.</p>
                             <div class="portfolio-block">
                                 <strong>What I built</strong>
-                                <span>A deterministic orchestration engine across six coding-agent harnesses, dependency-aware parallel ticket execution in separate Git worktrees, standards and spec reviews, CI checks, and bounded repair loops.</span>
+                                <span>A deterministic orchestration engine across seven coding-agent harnesses, dependency-aware parallel ticket execution in separate Git worktrees, standards and spec reviews, CI checks, and bounded repair loops.</span>
                             </div>
                             <div class="portfolio-block">
                                 <strong>Operational boundaries</strong>
@@ -1134,9 +1134,74 @@
             <section class="section">
                 <div class="section-heading">
                     <h2>Personal Projects</h2>
-                    <p>A curated set of personal builds, selected for relevance to platform and AI agent infrastructure work. The full shelf of published apps lives at <a href="/apps.html" class="portfolio-link">stephens.page/apps</a>.</p>
+                    <p>The products people use come first, then builds selected for relevance to platform and AI agent infrastructure work. The full shelf of published apps lives at <a href="/apps.html" class="portfolio-link">stephens.page/apps</a>.</p>
                 </div>
                 <div class="portfolio-grid">
+                    <article class="portfolio-item" id="creighton-tracker">
+                        <button class="image-button" type="button" data-image="screenshots/chart35-overview.jpg" data-images="screenshots/chart35-overview.jpg,screenshots/chart35-desktop.jpg,screenshots/chart35-phone.jpg,screenshots/chart35-couple-sharing.jpg,screenshots/chart35-insights.jpg,screenshots/chart35-practitioner.jpg" data-captions="Overview,Chart on a desktop,Chart on a phone,One chart shared by a couple,Cycle insights,What a practitioner sees" data-title="Chart35 screenshot">
+                            <img src="screenshots/chart35-overview.jpg" alt="A Chart35 cycle chart on a desktop, and the same chart in dark mode on a phone" class="portfolio-image portfolio-image--contain">
+                        </button>
+                        <div class="portfolio-content">
+                            <h3 class="portfolio-title">Chart35</h3>
+                            <p class="portfolio-summary">A fertility charting app for the Creighton Model. It works offline, computes the stamps, and encrypts synced charts on the device, so the server can't read them.</p>
+                            <div class="portfolio-block">
+                                <strong>Why it matters</strong>
+                                <span>Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.</span>
+                            </div>
+                            <div class="portfolio-block">
+                                <strong>What stands out</strong>
+                                <span>Couples share one encrypted chart through separate accounts, without sharing a password. When two devices edit the same day offline, both versions are shown along with the one that was kept. TypeScript, Swift, and Kotlin versions of the charting rules are tested against the same cases. The one exception to the encryption is a paper-chart photo someone chooses to import, which goes through the server to OpenAI to be read.</span>
+                            </div>
+                            <div class="portfolio-tags">
+                                <span class="portfolio-tag">TypeScript</span>
+                                <span class="portfolio-tag">Vite</span>
+                                <span class="portfolio-tag">IndexedDB</span>
+                                <span class="portfolio-tag">Web Crypto</span>
+                                <span class="portfolio-tag">PWA</span>
+                                <span class="portfolio-tag">Capacitor</span>
+                                <span class="portfolio-tag">Swift</span>
+                                <span class="portfolio-tag">Kotlin</span>
+                            </div>
+                            <div class="portfolio-links">
+                                <a href="/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/" class="portfolio-link">Read the case study</a>
+                                <a href="https://chart35.com" class="portfolio-link" target="_blank" rel="noreferrer">Visit Site</a>
+                                <a href="https://github.com/JacobStephens2/chart35-showcase" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Architecture</a>
+                                <a href="https://www.npmjs.com/package/@stephenspage/webcrypto-envelope" class="portfolio-link" target="_blank" rel="noreferrer">webcrypto-envelope</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="portfolio-item" id="nightloch">
+                        <button class="image-button" type="button" data-image="screenshots/nightloch-home.jpg" data-title="Nightloch">
+                            <img src="screenshots/nightloch-home.jpg" alt="Nightloch home page with an example report to an accountability partner" class="portfolio-image">
+                        </button>
+                        <div class="portfolio-content">
+                            <h3 class="portfolio-title">Nightloch</h3>
+                            <p class="portfolio-summary">Accountability software for someone who has chosen to stop looking at pornography. It only reports: it never blocks or hides anything, and never saves or sends a picture of the screen.</p>
+                            <div class="portfolio-block">
+                                <strong>Why it matters</strong>
+                                <span>Filters and screenshot apps can be stepped around. Nightloch shows the person's partners when that happens: Tor or hidden windows on a Mac, a stopped monitor, or an app installed or removed on an Android phone. I compared six commercial products, and none documents detecting Tor or hidden windows on a Mac.</span>
+                            </div>
+                            <div class="portfolio-block">
+                                <strong>What stands out</strong>
+                                <span>Silence is a report too: if a monitored Mac stops checking in, the gap appears on the dashboard. A Swift agent, a Kotlin app, and one Cloudflare Worker with D1. Accounts are set up by request, and the Android app is in early testing.</span>
+                            </div>
+                            <div class="portfolio-tags">
+                                <span class="portfolio-tag">Swift</span>
+                                <span class="portfolio-tag">Kotlin</span>
+                                <span class="portfolio-tag">Cloudflare Workers</span>
+                                <span class="portfolio-tag">D1</span>
+                                <span class="portfolio-tag">macOS</span>
+                                <span class="portfolio-tag">Android</span>
+                            </div>
+                            <div class="portfolio-links">
+                                <a href="https://nightloch.com/" class="portfolio-link" target="_blank" rel="noreferrer">Visit Site</a>
+                                <a href="https://github.com/JacobStephens2/nightloch" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
+                                <a href="https://github.com/JacobStephens2/nightloch/blob/main/docs/adr/0001-report-only-silence-is-a-report.md" class="portfolio-link" target="_blank" rel="noreferrer">Why it only reports</a>
+                            </div>
+                        </div>
+                    </article>
+
                     <article class="portfolio-item" id="voice-agent-scheduling">
                         <button class="image-button" type="button" data-image="screenshots/voice-agent-scheduling.jpg" data-title="Voice Agent Scheduling - schedule a call with Jacob">
                             <img src="screenshots/voice-agent-scheduling.jpg" alt="Voice Agent Scheduling page showing the scheduler phone number and caller-confirmed booking workflow" class="portfolio-image">
@@ -1399,38 +1464,6 @@
                         </div>
                     </article>
 
-
-                    <article class="portfolio-item" id="creighton-tracker">
-                        <button class="image-button" type="button" data-image="screenshots/Chart35-Android-app-screenshot.jpg" data-images="screenshots/Chart35-Android-app-screenshot.jpg,screenshots/Chart35-Android-Chrome-chart-screenshot.jpg,screenshots/creightontracker.com.png,screenshots/creightontracker.com-light.png" data-captions="Android app,Mobile web,Web app (dark),Web app (light)" data-title="Chart35 screenshot">
-                            <img src="screenshots/Chart35-Android-app-screenshot.jpg" alt="Chart35 application" class="portfolio-image portfolio-image--portrait">
-                        </button>
-                        <div class="portfolio-content">
-                            <h3 class="portfolio-title">Chart35</h3>
-                            <p class="portfolio-summary">A privacy-first fertility-cycle charting app for the Creighton Model - local-first and offline, with auto-computed CrMS stamps, end-to-end encrypted sync, and provider sharing.</p>
-                            <div class="portfolio-block">
-                                <strong>Why it matters</strong>
-                                <span>Product thinking around a sensitive, real-world workflow where accuracy, offline access, and long-term usability are non-negotiable. More than 200 accounts as of December 2026, with paying subscribers; over 100 of them synced a chart within 30 days. On the App Store, Google Play, web, Mac, and Windows, with growth via organic search alone.</span>
-                            </div>
-                            <div class="portfolio-block">
-                                <strong>What stands out</strong>
-                                <span>Local-first IndexedDB source of truth, end-to-end encrypted sync (the server stores ciphertext only), and faithful CrMS domain logic - not generic CRUD.</span>
-                            </div>
-                            <div class="portfolio-tags">
-                                <span class="portfolio-tag">TypeScript</span>
-                                <span class="portfolio-tag">Vite</span>
-                                <span class="portfolio-tag">IndexedDB</span>
-                                <span class="portfolio-tag">Web Crypto</span>
-                                <span class="portfolio-tag">PWA</span>
-                                <span class="portfolio-tag">Capacitor</span>
-                            </div>
-                            <div class="portfolio-links">
-                                <a href="/blog/a-privacy-first-fertility-chart-encrypted-on-your-device/" class="portfolio-link">Read the case study</a>
-                                <a href="https://chart35.com" class="portfolio-link" target="_blank" rel="noreferrer">Visit Site</a>
-                                <a href="https://github.com/JacobStephens2/chart35-showcase" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Architecture</a>
-                                <a href="https://www.npmjs.com/package/@stephenspage/webcrypto-envelope" class="portfolio-link" target="_blank" rel="noreferrer">webcrypto-envelope</a>
-                            </div>
-                        </div>
-                    </article>
 
                     <article class="portfolio-item" id="cascade">
                         <button class="image-button" type="button" data-image="screenshots/cascade-web-player.png" data-images="screenshots/cascade-web-player.png,screenshots/Cascade-Android-screenshot.jpg,screenshots/cascade-windows-player.png,screenshots/Cascade-macOS-screenshot.png,screenshots/cascade-windows-sync.png,screenshots/cascade-signin.png,screenshots/cascade-core-architecture.png" data-captions="Web PWA,Android app,Windows app,macOS app,Account &amp; sync,Magic-link sign-in,Architecture" data-title="Cascade screenshot">

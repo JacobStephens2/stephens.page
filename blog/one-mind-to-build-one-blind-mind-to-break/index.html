@@ -23,11 +23,11 @@
     <meta property="og:description" content="30 preregistered paired replays testing multi-agent maker-checker TDD against a single-agent ticket run, what broke inside the 11.7-hour loop, and the selective 4+1 hybrid I am building instead.">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/">
-    <meta property="og:image" content="https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/media/og-eb1affda020d.jpg">
+    <meta property="og:image" content="https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/media/og-11b54b813019.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="One Mind to Build, One Blind Mind to Break">
     <meta name="twitter:description" content="30 preregistered paired replays testing multi-agent maker-checker TDD against a single-agent ticket run, and why independent verification belongs in post-hoc execution rather than pre-code handoffs.">
-    <meta name="twitter:image" content="https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/media/og-eb1affda020d.jpg">
+    <meta name="twitter:image" content="https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/media/og-11b54b813019.jpg">
     <!-- Umami (self-hosted) - analytics + session replay -->
     <script defer src="https://analytics.stephens.page/script.js" data-website-id="e9c6630b-643d-4555-bcb0-2642266f5c8f" data-domains="stephens.page"></script>
     <script defer src="https://analytics.stephens.page/recorder.js" data-website-id="e9c6630b-643d-4555-bcb0-2642266f5c8f"></script>
@@ -221,7 +221,7 @@
                     <div class="panel-label" id="tldr-label">TL;DR</div>
                     <p><strong>Does splitting a coding agent into isolated "maker-checker" roles beat a single-context coding session?</strong> Across 30 preregistered, paired, blinded replay runs on production tickets, no - with one surgical exception.</p>
                     <ul>
-                        <li><strong>Both workflows used TDD; this compared complete workflows:</strong> My single-context Ticket run in <a href="https://thirdshift.app" rel="noopener">thirdshift</a> delivered <strong>27 of 27</strong> unique primary pull requests (<code>89%</code> rated <em>merge as is</em> blind) while writing a test first at minute <code>1.3&ndash;1.8</code>. The maker-checker workflow delivered <strong>19 of 27</strong>, raised test-to-production line ratios to <strong>14.7:1</strong> and <strong>10.10:1</strong>, and cost <strong>$422.84</strong> and about <strong>49.5 active hours</strong> across the 30 pairs vs. <strong>$39.32</strong> and <strong>8.0 hours</strong>, summing elapsed trial time in both studies. Study 1 also differed in orchestrator and review configuration; Study 2 equalized the top-level orchestrator while retaining other workflow differences.</li>
+                        <li><strong>Both workflows used TDD; this compared complete workflows:</strong> My single-context Ticket run in <a href="https://thirdshift.app" rel="noopener">thirdshift</a> delivered <strong>27 of 27</strong> unique primary pull requests (<code>89%</code> rated <em>merge as is</em> blind) while writing a test first at minute <code>1.3&ndash;1.8</code>. The maker-checker workflow delivered <strong>19 of 27</strong>, raised test-to-production line ratios to <strong>14.7:1</strong> and <strong>10.10:1</strong>, and cost <strong>$422.55</strong> and about <strong>49.5 active hours</strong> across the 30 pairs vs. <strong>$39.32</strong> and <strong>8.0 hours</strong>, summing elapsed trial time in both studies. Study 1 also differed in orchestrator and review configuration; Study 2 equalized the top-level orchestrator while retaining other workflow differences.</li>
                         <li><strong>Equalizing the orchestrator halved cost, not failure modes:</strong> Moving the multi-agent orchestrator from Claude Code to Codex in Study 2 dropped the median cost ratio from <code>10.4&times;</code> to <code>4.62&times;</code>, yet the blind maintainer still preferred the single-agent run <strong>8&ndash;0&ndash;3</strong> (and a blind colleague scored <strong>1&ndash;0&ndash;1</strong> on two sampled pairs), while a 17-line web server access-control rule trapped the multi-agent pipeline in an <strong>11-hour 39-minute, 64-session, $64.22 loop</strong> with no PR opened.</li>
                         <li><strong>The one mechanism worth keeping:</strong> Post-hoc, <em>diff-blind behavioral execution</em> exposed real bugs in <strong>2 of 19</strong> delivered pairs (Study 1 Pairs 6 and 7) that single sessions and diff reviewers missed - falling to <strong>0 of 11</strong> in Study 2. Instead of pre-code handoffs, I am testing deterministic <code>tests_on_base</code> checks on every ticket and a selective, runner-bounded <code>+1</code> Blind Behavioral Breaker fed only public signatures (<code>public_api_delta.txt</code>); an initial <a href="#breaker-replay">4-pair follow-up replay</a> cut false positives to <code>0/4</code> at ~<code>$0.32</code> API per gated task, caught an unguarded zero-date variant in Study 1 Pair 7, and missed Pair 6's deeper inline-signature bug within <code>139</code> test lines.</li>
                     </ul>
@@ -251,7 +251,7 @@
                             <p>Preregistered 20-pair descriptive study equalizing the Codex orchestrator: hypotheses H1&ndash;H6, 8-model position and family bias, T3 11.7-hour loop trace, and five governing CS mechanisms.</p>
                             <footer>
                                 <span class="paper-cta" aria-hidden="true">HTML paper &rarr;</span>
-                                <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/maker-checker-tdd-vs-single-agent-ticket-run.pdf">PDF (33 pp.)<span class="visually-hidden"> - Paper 2</span></a>
+                                <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/maker-checker-tdd-vs-single-agent-ticket-run.pdf">PDF (32 pp.)<span class="visually-hidden"> - Paper 2</span></a>
                                 <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/paper.md">Markdown<span class="visually-hidden"> - Paper 2</span></a>
                             </footer>
                         </article>
@@ -326,7 +326,7 @@
                                     <tr>
                                         <th scope="row">Total API-priced spend across study</th>
                                         <td class="num">$13.39 vs. $223.71</td>
-                                        <td class="num">$25.93 vs. $199.13 (20p)</td>
+                                        <td class="num">$25.93 vs. $198.84 (20p)</td>
                                     </tr>
                                     <tr>
                                         <th scope="row">Median active minutes (paired ratio)</th>
@@ -378,16 +378,16 @@
                             <div class="fig-head">
                                 <span class="fig-title">Fig. 2 &middot; Where Candidate API spend &amp; time went vs. Baseline</span>
                                 <div class="ctl" role="group" aria-label="Select study dataset">
-                                    <button type="button" class="btn spend-btn" data-spend="all" aria-pressed="true">All 30 Pairs ($421* vs. $39.32)</button>
+                                    <button type="button" class="btn spend-btn" data-spend="all" aria-pressed="true">All 30 Pairs ($420 vs. $39.32)</button>
                                     <button type="button" class="btn spend-btn" data-spend="s1" aria-pressed="false">Study 1 (Claude Orch.)</button>
                                     <button type="button" class="btn spend-btn" data-spend="s2" aria-pressed="false">Study 2 (Codex Orch.)</button>
                                 </div>
                             </div>
                             <div class="fig-body">
-                                <div class="svg-host" id="spendHost"><p>Across 30 pairs, the rounded Candidate phase rows total $420.39 versus Baseline's $39.32. Orchestration, planning, and RED verification consumed $314.27 (74.8%) of that Candidate spend. The published tracked totals sum to $420.37; the two-cent difference is rounding. <a href="agents.md">Read the per-study spend breakdown.</a></p></div>
+                                <div class="svg-host" id="spendHost"><p>Across 30 pairs, the rounded Candidate phase rows total $420.39 versus Baseline's $39.32. Orchestration, planning, and RED verification consumed $314.27 (74.8%) of that Candidate spend. The published phase totals sum to $420.37; the two-cent difference is rounding. <a href="agents.md">Read the per-study spend breakdown.</a></p></div>
                                 <p class="readout" id="spendReadout"></p>
                             </div>
-                            <div class="fig-caption">Hand-built inline SVG bars rendered by local JavaScript; a static spend summary remains if initialization fails. Published phase-tracked Candidate totals sum to <code>$222.67</code> (Study 1 sessions) + <code>$197.70</code> (Study 2 tracked phases) = <code>$420.37</code> (<code>$422.84</code> including unattributed command overhead), vs. Baseline <code>$39.32</code>. The combined bars sum the rounded source phase rows to <code>$420.39</code>, a <code>$0.02</code> rounding difference; percentages use that row sum. Separately, summing the rounded elapsed trial rows in <a href="/blog/maker-checker-tdd-ten-issue-adoption-study/#table-12">Study 1 Table 12</a> and <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/#table-5">Study 2 Table 5</a> gives about <code>2,967.4</code> minutes (<code>49.5</code> hours) Candidate vs. <code>482.6</code> minutes (<code>8.0</code> hours) Baseline; these are trial totals, not sums of overlapping session times. Actual <code>make</code> + <code>check</code> tool medians barely moved between arms in Study 2 (<code>94.0/65.0</code> vs. <code>88.5/59.0</code>); the Candidate's median <code>237.5</code> orchestration calls drove the gap.</div>
+                            <div class="fig-caption">Hand-built inline SVG bars rendered by local JavaScript; a static spend summary remains if initialization fails. Phase costs are estimates that re-price each session's traced tokens: the published Candidate totals sum to <code>$222.67</code> (Study 1) + <code>$197.70</code> (Study 2) = <code>$420.37</code>, about 0.5% below the <code>$422.55</code> recorded, vs. Baseline <code>$39.32</code>. The combined bars sum the rounded source phase rows to <code>$420.39</code>, a <code>$0.02</code> rounding difference; percentages use that row sum. Separately, summing the rounded elapsed trial rows in <a href="/blog/maker-checker-tdd-ten-issue-adoption-study/#table-12">Study 1 Table 12</a> and <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/#table-5">Study 2 Table 5</a> gives about <code>2,967.4</code> minutes (<code>49.5</code> hours) Candidate vs. <code>482.6</code> minutes (<code>8.0</code> hours) Baseline; these are trial totals, not sums of overlapping session times. Actual <code>make</code> + <code>check</code> tool medians barely moved between arms in Study 2 (<code>94.0/65.0</code> vs. <code>88.5/59.0</code>); the Candidate's median <code>237.5</code> orchestration calls drove the gap.</div>
                         </div>
 
                         <p>Two classic software-engineering laws explain why role separation multiplied effort instead of quality:</p>
@@ -693,7 +693,7 @@ max_rounds = 1                 # never spawns RED->GREEN helper loops</code></pr
                             <h3>Companion studies &amp; software</h3>
                             <ul>
                                 <li><span class="cite-title">Study 1 (10-issue adoption test):</span> <a href="/blog/maker-checker-tdd-ten-issue-adoption-study/">How a Maker-Checker, Test-Driven Process and a Single-Agent Ticket Run Differ (Ten Replayed Tourbot Issues)</a> &middot; <a href="/blog/maker-checker-tdd-ten-issue-adoption-study/maker-checker-tdd-ten-issue-adoption-study.pdf">PDF (26 pp.)</a></li>
-                                <li><span class="cite-title">Study 2 (17 tasks + 3 repeats, Codex orchestrator):</span> <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/">How a Maker-Checker, Test-Driven Process and a Single-Agent Ticket Run Differ (Seventeen Tasks &amp; 8-Model Panel)</a> &middot; <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/maker-checker-tdd-vs-single-agent-ticket-run.pdf">PDF (33 pp.)</a></li>
+                                <li><span class="cite-title">Study 2 (17 tasks + 3 repeats, Codex orchestrator):</span> <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/">How a Maker-Checker, Test-Driven Process and a Single-Agent Ticket Run Differ (Seventeen Tasks &amp; 8-Model Panel)</a> &middot; <a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/maker-checker-tdd-vs-single-agent-ticket-run.pdf">PDF (32 pp.)</a></li>
                                 <li><span class="cite-title">Follow-up replay &amp; reconciliation record:</span> <a href="follow-up-replay.md">Four-pair bounded Blind Breaker replay and Issue #69 reconciliation (Markdown)</a></li>
                                 <li><span class="cite-title">Prior review study:</span> <a href="/blog/fresh-eyes-beat-a-second-family/">Fresh Eyes Beat a Second Family</a> (183 replayed code reviews showing why post-feature review finds real missed bugs).</li>
                                 <li><span class="cite-title">Orchestrator under test:</span> <a href="https://thirdshift.app" rel="noopener">thirdshift</a> (<a href="https://github.com/JacobStephens2/thirdshift" rel="noopener">github.com/JacobStephens2/thirdshift</a>).</li>
@@ -908,7 +908,7 @@ max_rounds = 1                 # never spawns RED->GREEN helper loops</code></pr
                 note: 'Both arms spent nearly identical time coding (89m Baseline vs. 85m Candidate). Orchestration (712m) and pre-code TDD ceremonies (456m) consumed 73.6% of Candidate spend.'
             },
             s2: {
-                title: 'Study 2 (20 Pairs, Codex Candidate Orch.): $197.70 tracked phases vs. $25.93',
+                title: 'Study 2 (20 Pairs, Codex Candidate Orch.): $197.70 by phase vs. $25.93',
                 rows: [
                     ['Candidate: Orchestrator (Codex)', 110.87, '56.1% · 1,778m', 'var(--no)'],
                     ['Candidate: Plan + RED + verifiers', 39.45, '20.0% · 611m', 'var(--part)'],
@@ -917,7 +917,7 @@ max_rounds = 1                 # never spawns RED->GREEN helper loops</code></pr
                     ['Baseline: Total (194m impl + reviews)', 25.93, '13.1% of C', 'var(--yes)']
                 ],
                 max: 120,
-                note: 'Switching the orchestrator to Codex lowered cached token costs, yet the orchestrator still accounted for 56.1% of tracked spend ($110.87, 5,638 tool calls), while GREEN implementation ($13.97) matched Baseline implementation ($14.53).'
+                note: 'Switching the orchestrator to Codex lowered cached token costs, yet the orchestrator still accounted for 56.1% of phase spend ($110.87, 5,638 tool calls), while GREEN implementation ($13.97) matched Baseline implementation ($14.53).'
             }
         };
         function renderSpend(key) {

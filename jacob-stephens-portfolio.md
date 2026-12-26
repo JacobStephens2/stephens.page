@@ -657,23 +657,6 @@ PWA
 [Get the apps](https://cascade.stephens.page/apps/)
 [Source](https://github.com/JacobStephens2/cascade)
 
-### Magisterium MCP Server
-
-An MCP server that gives AI assistants access to the Magisterium API, returning Church teaching with source citations.
-
-**Why it matters**
-Bridges a meaningful content domain with emerging AI tooling in a practical, technically current way.
-
-**What stands out**
-MCP integration, source-aware responses, and a clean bridge between authoritative data and assistant workflows.
-
-TypeScript
-Node.js
-MCP
-AI Tooling
-
-[GitHub](https://github.com/JacobStephens2/magisterium-mcp-server)
-
 ---
 
 [Contact](https://stephens.page/contact.html)

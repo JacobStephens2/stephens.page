@@ -58,6 +58,8 @@ final class FaultyFile
      */
     public array $writes = [];
     public bool $failRead = false;
+    public bool $throwOnEof = false;
+    private bool $readFailed = false;
 
     public function stream_open($path, $mode, $options, &$openedPath): bool
     {
@@ -87,11 +89,22 @@ final class FaultyFile
 
     public function stream_read($count): string|false
     {
-        return $this->failRead ? false : fread($this->file, $count);
+        if ($this->failRead) {
+            $this->readFailed = true;
+            return false;
+        }
+        return fread($this->file, $count);
     }
 
     public function stream_eof(): bool
     {
+        if ($this->throwOnEof) {
+            throw new RuntimeException('EOF unavailable');
+        }
+        // A file read error can set EOF even when bytes remain.
+        if ($this->readFailed) {
+            return true;
+        }
         return feof($this->file);
     }
 
@@ -120,19 +133,22 @@ function check_failure(
     array $writes,
     LockedFileReplacement $expected,
     string $expectedBytes,
-    bool $failRead = false
+    bool $failRead = false,
+    string $initial = 'original',
+    bool $throwOnEof = false
 ): void {
     $other = tmpfile();
     $stream = fopen('fault://' . stream_get_meta_data($other)['uri'], 'r+b');
     try {
         check(flock($stream, LOCK_EX), "$label: lock file");
-        fwrite($stream, 'original');
+        fwrite($stream, $initial);
         fflush($stream);
         rewind($stream);
         $original = stream_get_contents($stream);
         $adapter = stream_get_meta_data($stream)['wrapper_data'];
         $adapter->writes = $writes;
         $adapter->failRead = $failRead;
+        $adapter->throwOnEof = $throwOnEof;
 
         $result = LockedFileReplacement::attempt($stream, $original, 'changed bytes');
 
@@ -158,4 +174,6 @@ check_failure('throw after prefix', [3, 'throw'], LockedFileReplacement::Origina
 check_failure('failed restoration', [3, 0, 1, 0], LockedFileReplacement::RecoveryUncertain, 'ohaginal');
 check_failure('throw restoring', [3, 0, 'throw'], LockedFileReplacement::RecoveryUncertain, 'chaginal');
 check_failure('short restore matches', [3, 0, 3, 0], LockedFileReplacement::RecoveryUncertain, 'original');
+check_failure('failed read on first write', [3, 0], LockedFileReplacement::OriginalIntact, '', failRead: true, initial: '');
+check_failure('throw collecting diagnostics', [3, 'throw'], LockedFileReplacement::OriginalIntact, 'original', throwOnEof: true);
 echo "PASS locked-file recovery\n";

@@ -29,7 +29,11 @@ enum LockedFileReplacement
     private static function matchesOriginal($stream, string $original): bool
     {
         try {
-            return @rewind($stream) && @stream_get_contents($stream) === $original && @feof($stream);
+            // fread distinguishes a read error from an empty file. Request
+            // one extra byte so a matching prefix cannot hide a longer file.
+            return @rewind($stream)
+                && @fread($stream, strlen($original) + 1) === $original
+                && @feof($stream);
         } catch (Throwable $error) {
             self::logError($stream, 'verify', $error);
             return false;
@@ -55,7 +59,12 @@ enum LockedFileReplacement
     /** @param resource $stream */
     private static function logError($stream, string $operation, Throwable $error): void
     {
-        $path = stream_get_meta_data($stream)['uri'];
+        try {
+            // A wrapper can throw again while PHP collects stream metadata.
+            $path = @stream_get_meta_data($stream)['uri'] ?? 'locked file';
+        } catch (Throwable) {
+            $path = 'locked file';
+        }
         error_log("inkvoke try: cannot $operation $path: " . $error->getMessage());
     }
 }

@@ -21,18 +21,22 @@ An open-source Rust orchestrator that takes GitHub issues through implementation
 
 - Deterministic orchestration across seven coding-agent harnesses.
 - Dependency-aware parallel tickets in separate Git worktrees.
-- Standards and spec reviews, CI checks, and bounded repair loops.
+- Standards and spec reviews, an optional security review, CI checks, and bounded repair loops.
 - Failed runs preserve their work for continuation; merging is explicitly configured.
 - Git worktrees separate code checkouts. Agents still run with the host user's permissions.
-- Builds itself: as of October 12, 2026, 254 of its 314 merged pull requests came out of its own Runs. 22 releases since v0.1.0 on September 25, as Linux and macOS binaries through GitHub Releases and on crates.io, with 15 ADRs recording the design.
+- Builds itself: as of December 25, 2026, 992 of its 1,285 merged pull requests came out of its own Runs. 123 releases since v0.1.0 on September 25, as Linux binaries through GitHub Releases and on crates.io, with 42 ADRs recording the design.
 
 [Project](https://thirdshift.app/) · [Source & architecture](https://github.com/JacobStephens2/thirdshift)
 
-### Testing the factory's reviewers
+### One coding agent, or a team of them?
 
-Designed an evaluation of 183 replayed code-review sessions across four checkpoints, comparing a second model family with fresh sessions of the same model. The results favored a second look after a whole feature was assembled over adding another review inside every run. Published controls, model-based grading limitations, and the resulting engineering decisions alongside the results.
+A preregistered, blind-graded experiment on 17 replayed production tasks: one agent session taking a ticket from failing test to pull request, against separate agents for planning, tests, coding, and review.
 
-[Read the study](https://stephens.page/blog/fresh-eyes-beat-a-second-family/paper/) · [Research notes](https://github.com/JacobStephens2/thirdshift/blob/main/docs/research/second-opinion-replays.md)
+- Each task ran both ways from the same starting commit, with three repeats, for 20 pairs in all. I graded the pull requests without knowing which workflow wrote them, alongside graders from six model families. I also build thirdshift, which ran both workflows, and the paper says so.
+- The single session opened a pull request on all 17 tasks; the separate agents on 11. Of the 11 tasks where both did, I would have merged 10 of the single session's as they stood, against 2. The separate agents cost a median 4.6 times as much and took 3.3 times as long.
+- Educational Travel Adventures kept the single session. I am testing only small additions to it, such as checking that new tests fail on the unpatched code. An earlier study of 183 replayed review sessions favored a second look after a whole feature was assembled over another review inside every run.
+
+[Read the paper](https://stephens.page/blog/maker-checker-tdd-vs-single-agent-ticket-run/) · [Essay on both studies](https://stephens.page/blog/one-mind-to-build-one-blind-mind-to-break/) · [Reviewer study](https://stephens.page/blog/fresh-eyes-beat-a-second-family/paper/)
 
 ### vaulted-agent
 
@@ -42,7 +46,7 @@ An open-source Rust launcher (`va`) that resolves vault secrets into a coding ag
 - Manifests hold references rather than secrets, so a diff shows exactly which credentials an agent gained or lost.
 - Optional prompt auth keeps even the vault's manager token off disk; `va run` gives one-shot tools the same path.
 - Manifests limit blast radius; they are not containment. An agent can read its own environment and use what it holds, and with file-based auth it can query the vault directly.
-- Writing the pattern down found five bugs, including one that handed every agent the credential that unlocks the whole vault. 32 releases through v0.4.25, for macOS and Linux.
+- Writing the pattern down found five bugs, including one that handed every agent the credential that unlocks the whole vault. 33 releases through v0.4.26, for macOS and Linux.
 
 [Project](https://vaultedagent.com/) · [Write-up](https://stephens.page/blog/one-vault-three-agents-writing-the-pattern-down-found-five-bugs/) · [Source](https://github.com/JacobStephens2/vaulted-agent)
 
@@ -73,7 +77,7 @@ A sales pipeline with lead qualification and agency management. An itinerary and
 An operational backbone that runs every part of the business daily - sales, booking, finance, logistics, and communications - still in production after years of continuous development.
 
 **Webhook Authentication**
-Webhook authentication spans senders and receivers: the payment processor's settlement posts are signature-verified with a timing-safe comparison, Tourbot signs its outbound service-to-service webhooks, and the parent-engagement portal verifies those plus Mandrill's email-event signatures. The verifiers are extracted as [webhook-verify](https://github.com/JacobStephens2/webhook-verify), with the write-up in [notes](/notes/hmac-signed-webhooks/).
+Webhook authentication spans senders and receivers: the payment processor's settlement posts are signature-verified with a timing-safe comparison, Tourbot signs its outbound service-to-service webhooks, and the parent-engagement portal verifies those plus Mandrill's email-event signatures. The verifiers are extracted as [webhook-verify](https://github.com/JacobStephens2/webhook-verify).
 
 PHP
 MySQL
@@ -106,7 +110,7 @@ MySQL
 Traefik
 AI Agents
 
-[Pattern write-up →](https://stephens.page/notes/human-in-the-loop-ai-agents/)
+[Pattern write-up →](https://stephens.page/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/)
 [Organization](https://github.com/Educational-Travel-Adventures)
 
 ### Tourbot Terminal: Coding Agents as a Platform Service
@@ -130,7 +134,7 @@ Claude Code
 Codex CLI
 AI Agents
 
-[The boundary pattern it runs inside →](https://stephens.page/notes/human-in-the-loop-ai-agents/)
+[The boundary pattern it runs inside →](https://stephens.page/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/)
 
 ### ETA Software Factory
 
@@ -401,7 +405,7 @@ PHP
 Brand Presence
 
 [Visit Site](https://coachscall.org)
-[GitHub](https://github.com/JacobStephens2/coachs-call-website)
+[GitHub](https://github.com/JacobStephens2/coachscall.org)
 
 ## Personal Projects
 
@@ -668,8 +672,7 @@ Node.js
 MCP
 AI Tooling
 
-[Visit Site](https://magisterium.stephens.page/)
-[GitHub](https://github.com/JacobStephens2/magisterium_mcp_server)
+[GitHub](https://github.com/JacobStephens2/magisterium-mcp-server)
 
 ---
 

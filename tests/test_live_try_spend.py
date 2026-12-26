@@ -66,6 +66,7 @@ echo json_encode(LiveTrySpend::record(0.25, 4, $argv[2], $argv[3], $argv[4]));
                 public, durable, trials = (Path(directory) / name for name in ("public", "durable", "trials"))
                 public.write_bytes(original)
                 durable.write_bytes(b"prior durable bytes")
+                public.chmod(0o600)
                 completed = subprocess.run(
                     [
                         "php", "-d", "display_errors=1", "-d", "log_errors=0",
@@ -78,7 +79,10 @@ echo json_encode(LiveTrySpend::record(0.25, 4, $argv[2], $argv[3], $argv[4]));
                     json.loads(completed.stdout), {"total_usd": 1, "image_count": 2, "updated_at": 3},
                 )
                 self.assertEqual(public.read_bytes(), original)
+                self.assertEqual(public.stat().st_mode & 0o777, 0o600)
                 self.assertEqual(durable.read_bytes(), b"prior durable bytes")
+                if limit == 16:
+                    self.assertIn("failed restoring", completed.stderr)
 
     def test_public_open_failure_returns_the_readable_durable_tally(self):
         program = """
@@ -119,10 +123,11 @@ echo json_encode(LiveTrySpend::record(0.5, 101, $argv[1], $argv[2], $argv[3]));
             original = b'{"total_usd":0.25,"image_count":1,"updated_at":100}'
             public.write_bytes(original)
             durable.write_bytes(original)
+            durable.chmod(0o600)
             completed = subprocess.run(
                 [
                     "strace", "-qq", "-o", os.devnull, "-P", str(durable), "-e", "trace=write",
-                    "-e", "inject=write:error=EIO:when=1",
+                    "-e", "inject=write:error=EIO:when=1+1",
                     "php", "-r", program, "--", str(public), str(durable), str(trials),
                 ],
                 cwd=ROOT, capture_output=True, text=True, timeout=5,
@@ -133,6 +138,9 @@ echo json_encode(LiveTrySpend::record(0.5, 101, $argv[1], $argv[2], $argv[3]));
             public_tally = json.loads(public.read_bytes())
             self.assertEqual({key: public_tally[key] for key in updated}, updated)
             self.assertEqual(durable.read_bytes(), original)
+            self.assertEqual(durable.stat().st_mode & 0o777, 0o600)
+            self.assertIn(str(durable), completed.stderr)
+            self.assertNotIn("failed restoring", completed.stderr)
 
     def test_web_request_does_not_run_the_spend_harness(self):
         before = GALLERY_SPEND.read_bytes()

@@ -276,21 +276,13 @@ final class LiveTrySpend
     }
 
     /** @param resource $fp */
-    private static function replace($fp, string $path, string $bytes): bool
-    {
-        try {
-            return replace_locked_file_contents($fp, $bytes);
-        } catch (Throwable $e) {
-            error_log('inkvoke try: spend write error at ' . $path . ': ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /** @param resource $fp */
     private static function writeLocked($fp, string $path, string $bytes, string $original): bool
     {
-        if (!self::replace($fp, $path, $bytes)) {
-            self::replace($fp, $path, $original);
+        $result = LockedFileReplacement::attempt($fp, $original, $bytes);
+        if ($result === LockedFileReplacement::RecoveryUncertain) {
+            error_log('inkvoke try: failed restoring spend tally at ' . $path);
+        }
+        if ($result !== LockedFileReplacement::Complete) {
             return false;
         }
         try {

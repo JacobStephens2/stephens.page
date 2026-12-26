@@ -57,7 +57,8 @@ final class FaultyFile
      * @var list<int|'throw'>
      */
     public array $writes = [];
-    public bool $failRead = false;
+    /** @var int|null Bytes readable before an injected error, or null for a normal read. */
+    public ?int $failRead = null;
     public bool $throwOnEof = false;
     private bool $readFailed = false;
 
@@ -89,9 +90,9 @@ final class FaultyFile
 
     public function stream_read($count): string|false
     {
-        if ($this->failRead) {
+        if ($this->failRead !== null) {
             $this->readFailed = true;
-            return false;
+            return $this->failRead === 0 ? false : fread($this->file, $this->failRead);
         }
         return fread($this->file, $count);
     }
@@ -133,7 +134,7 @@ function check_failure(
     array $writes,
     LockedFileReplacement $expected,
     string $expectedBytes,
-    bool $failRead = false,
+    ?int $failRead = null,
     string $initial = 'original',
     bool $throwOnEof = false
 ): void {
@@ -168,12 +169,20 @@ echo "PASS locked-file replacement\n";
 stream_wrapper_register('fault', FaultyFile::class);
 check_failure('rejected write', [0, 0], LockedFileReplacement::OriginalIntact, 'original');
 check_failure('partial write', [3, 0], LockedFileReplacement::OriginalIntact, 'original');
-check_failure('failed verification', [0, 0], LockedFileReplacement::RecoveryUncertain, 'original', failRead: true);
-check_failure('unreadable partial write', [3, 0], LockedFileReplacement::OriginalIntact, 'original', failRead: true);
+check_failure('failed verification', [0, 0], LockedFileReplacement::RecoveryUncertain, 'original', failRead: 0);
+check_failure('unreadable partial write', [3, 0], LockedFileReplacement::OriginalIntact, 'original', failRead: 0);
 check_failure('throw after prefix', [3, 'throw'], LockedFileReplacement::OriginalIntact, 'original');
 check_failure('failed restoration', [3, 0, 1, 0], LockedFileReplacement::RecoveryUncertain, 'ohaginal');
 check_failure('throw restoring', [3, 0, 'throw'], LockedFileReplacement::RecoveryUncertain, 'chaginal');
 check_failure('short restore matches', [3, 0, 3, 0], LockedFileReplacement::RecoveryUncertain, 'original');
-check_failure('failed read on first write', [3, 0], LockedFileReplacement::OriginalIntact, '', failRead: true, initial: '');
+check_failure('failed read on first write', [3, 0], LockedFileReplacement::OriginalIntact, '', failRead: 0, initial: '');
+check_failure(
+    'read error after matching prefix',
+    [10, 0],
+    LockedFileReplacement::OriginalIntact,
+    'changed',
+    failRead: 7,
+    initial: 'changed'
+);
 check_failure('throw collecting diagnostics', [3, 'throw'], LockedFileReplacement::OriginalIntact, 'original', throwOnEof: true);
 echo "PASS locked-file recovery\n";

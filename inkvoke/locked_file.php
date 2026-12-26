@@ -29,11 +29,12 @@ enum LockedFileReplacement
     private static function matchesOriginal($stream, string $original): bool
     {
         try {
-            // fread distinguishes a read error from an empty file. Request
-            // one extra byte so a matching prefix cannot hide a longer file.
+            // A read error can look like EOF after a matching prefix. Check
+            // the length independently before trusting the bytes we read.
+            $length = strlen($original);
             return @rewind($stream)
-                && @fread($stream, strlen($original) + 1) === $original
-                && @feof($stream);
+                && @fread($stream, $length + 1) === $original
+                && (@fstat($stream)['size'] ?? null) === $length;
         } catch (Throwable $error) {
             self::logError($stream, 'verify', $error);
             return false;

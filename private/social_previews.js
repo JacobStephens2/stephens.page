@@ -8,8 +8,11 @@ const { parse } = require('parse5');
 const origin = 'https://stephens.page';
 const blogIndex = 'blog/index.html';
 const fixedPages = ['index.html', 'about.html', 'contact.html', blogIndex];
-// The sunlit sky in this post's client screenshot matches the retired oatmeal.
-const paletteExempt = new Set(['blog/brandywine-oak-private-wealths-dynamic-content/index.html']);
+// Colors inside these posts' photos match the retired oatmeal.
+const paletteExempt = new Set([
+    'blog/brandywine-oak-private-wealths-dynamic-content/index.html',
+    'blog/corsage-removal-with-photoshop/index.html',
+]);
 const imageRoles = ['og:image', 'twitter:image'];
 const metadataAttributes = { 'og:image': 'property', 'twitter:image': 'name', 'twitter:card': 'name' };
 const largeCard = 'summary_large_image';

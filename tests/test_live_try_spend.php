@@ -392,12 +392,19 @@ function test_stale_durable_copy_is_rewritten_from_the_public_file(): void
 {
     $paths = spend_paths();
     $now = 1700000050;
-    write_file($paths['public'], '{"total_usd":1,"image_count":2,"updated_at":10}');
-    write_file($paths['durable'], '{"total_usd":0.25,"image_count":1,"updated_at":3}');
+    // Both replacements must drop the old tail without replacing the locked inode.
+    $padding = str_repeat(' ', 512);
+    write_file($paths['public'], '{"total_usd":1,"image_count":2,"updated_at":10}' . $padding);
+    write_file($paths['durable'], '{"total_usd":0.25,"image_count":1,"updated_at":3}' . $padding);
+    $publicInode = fileinode($paths['public']);
+    $durableInode = fileinode($paths['durable']);
     write_trials($paths['trials'], ['{"event":"try","ok":true,"cost_usd":9}']);
     $got = LiveTrySpend::record(0.25, $now, $paths['public'], $paths['durable'], $paths['trials']);
     expect_tally($got, 1.25, 3, $now, 'a stale durable copy');
     expect_copies($paths['public'], $paths['durable'], 1.25, 3, $now, 'a stale durable copy');
+    clearstatcache();
+    expect(fileinode($paths['public']) === $publicInode, 'public tally should keep its inode');
+    expect(fileinode($paths['durable']) === $durableInode, 'durable copy should keep its inode');
 }
 
 function test_unlockable_public_tally_returns_zeros_and_writes_nothing(): void

@@ -147,9 +147,10 @@ final class CommunityGallery
             error_log('inkvoke try: failed writing gallery image');
             return null;
         }
-        if (!self::replaceManifest($manifest, $encoded)) {
+        $result = LockedFileReplacement::attempt($manifest, $original, $encoded);
+        if ($result !== LockedFileReplacement::Complete) {
             error_log('inkvoke try: failed writing gallery manifest');
-            if (self::manifestIsUnchanged($manifest, $original) || self::replaceManifest($manifest, $original)) {
+            if ($result === LockedFileReplacement::OriginalIntact) {
                 self::unlinkImage($imagePath);
             } else {
                 error_log('inkvoke try: failed restoring gallery manifest');
@@ -295,28 +296,6 @@ final class CommunityGallery
             }
         }
         return $complete;
-    }
-
-    /** @param resource $manifest */
-    private static function replaceManifest($manifest, string $bytes): bool
-    {
-        try {
-            return replace_locked_file_contents($manifest, $bytes);
-        } catch (Throwable $error) {
-            error_log('inkvoke try: gallery manifest write error: ' . $error->getMessage());
-            return false;
-        }
-    }
-
-    /** @param resource $manifest */
-    private static function manifestIsUnchanged($manifest, string $original): bool
-    {
-        try {
-            return @stream_get_contents($manifest, offset: 0) === $original;
-        } catch (Throwable $error) {
-            error_log('inkvoke try: cannot verify gallery manifest: ' . $error->getMessage());
-            return false;
-        }
     }
 
     /**

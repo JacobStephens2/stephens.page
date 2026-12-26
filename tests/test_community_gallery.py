@@ -38,7 +38,7 @@ def publication_input(image=PNG, prompt="a paper boat", by="", cost=None):
     return json.dumps([base64.b64encode(image).decode(), prompt, by, cost])
 
 
-def publish(gallery, image=PNG, prompt="a paper boat", by="", cost=None, limit=None):
+def run_publication(gallery, image=PNG, prompt="a paper boat", by="", cost=None, limit=None):
     command = ["php", "-r", PUBLISH, "--", str(gallery)]
     if limit is not None:
         command.append(str(limit))
@@ -48,7 +48,11 @@ def publish(gallery, image=PNG, prompt="a paper boat", by="", cost=None, limit=N
     )
     if result.returncode:
         raise AssertionError(f"PHP publication exited {result.returncode}\n{result.stderr}")
-    return json.loads(result.stdout)
+    return result
+
+
+def publish(gallery, **kwargs):
+    return json.loads(run_publication(gallery, **kwargs).stdout)
 
 
 def item(id, **fields):
@@ -218,11 +222,29 @@ class CommunityGalleryTests(unittest.TestCase):
         self.assertEqual(self.manifest.read_bytes(), original)
         self.assertEqual(list(self.gallery.iterdir()), [self.manifest])
 
-    def test_short_manifest_write_restores_original_bytes_without_pruning(self):
+    def seed_gallery_at_capacity(self):
         oldest = item("oldest")
         original = self.seed_manifest([*(item(f"live-{number}") for number in range(46)), oldest])
         old_image = self.gallery / oldest["file"]
         old_image.write_bytes(PNG)
+        return original, old_image
+
+    def test_uncertain_restoration_keeps_new_image_and_pruning_candidate(self):
+        original, old_image = self.seed_gallery_at_capacity()
+        self.assertLess(len(PNG), 256)
+        self.assertGreater(len(original), 256)
+
+        result = run_publication(self.gallery, limit=256)
+
+        self.assertIsNone(json.loads(result.stdout))
+        self.assertIn("failed restoring gallery manifest", result.stderr)
+        self.assertEqual(old_image.read_bytes(), PNG)
+        new_images = set(self.gallery.iterdir()) - {self.manifest, old_image}
+        self.assertEqual(len(new_images), 1)
+        self.assertEqual(new_images.pop().read_bytes(), PNG)
+
+    def test_short_manifest_write_restores_original_bytes_without_pruning(self):
+        original, old_image = self.seed_gallery_at_capacity()
         inode = self.manifest.stat().st_ino
 
         with tempfile.TemporaryDirectory() as directory:

@@ -24,7 +24,7 @@ Governing finding:
 - **Delivery (`H3`):** Baseline delivered `17/17` primary PRs (`16` green CI, `1` unrelated pre-existing portal test failure on `T12`). Candidate delivered `11/17` (`10` green CI, `1` same CI failure on `T12`), paused `4` times on unanswered questions (`stopped-to-ask`: `T1`, `T8`, `T13`, `T16`), timed out after `699.4` min / `64` sessions / `$64.22` in `15` meta-review loops on `T3`, and failed git push after editing `.github/workflows/` on `T9`.
 - **Blind human preference (`H6`):** On the `11` delivered primary pairs (`13` graded pairs with repeats), the blind author rated Baseline `10 as_is / 1 small_fixes / 0 no` (`12/1/0` across `13`) vs. Candidate `2 as_is / 6 small_fixes / 3 no` (`2/7/4` across `13`), preferring Baseline `8–0–3` on delivered first pairs (`10–0–3` across `13`; `14–0–3` counting non-deliveries), choosing the smaller diff on `8/8` non-tied primary pairs.
 - **Model panel & colleague sample:** `7-voter` panel (`6` non-arm-model LLMs + author) voted `10–1–0` Baseline on delivered first pairs (`16–1–0` across `17`). `6-LLM` panel voted `5–1–5` Baseline (`8–1–2` when excluding OpenAI's `gpt-6-astra`; `5–0–6` when excluding both Anthropic and OpenAI). Across `2` blind colleague sample reviews (`1–0–1` Baseline): on `Pair 10 / T10` (the lone LLM panel Candidate win), the colleague rated **both** arms `merge after small fixes` (`tie`), noting stronger input validation on Baseline and cleaner test-file separation on Candidate; on `Pair 12 / T12` (where the `6-LLM` panel tied), the colleague rated Baseline `merge as is` vs. Candidate `merge after small fixes` (**Baseline win**, matching the author's blind call).
-- **Cost & work (`H2`, `H4`):** Primary-pair medians: Baseline `$1.27`, `18.9` min, `4.0` sessions, `163` test / `67` prod lines (`2.64×`); Candidate `$5.46`, `55.1` min, `11.0` sessions, `454` test / `56` prod lines (`10.10×`; paired median ratios `4.62×` cost, `3.28×` time, `2.32×` test lines). Across all `20` pairs, Candidate cost `$197.70` in tracked phases (`$199.13` total across commands; `290` sessions, `10,901` tool calls) vs. Baseline `$25.93` (`79` sessions, `2,891` tool calls).
+- **Cost & work (`H2`, `H4`):** Primary-pair medians: Baseline `$1.27`, `18.9` min, `4.0` sessions, `163` test / `67` prod lines (`2.64×`); Candidate `$5.46`, `55.1` min, `11.0` sessions, `454` test / `56` prod lines (`10.10×`; paired median ratios `4.62×` cost, `3.28×` time, `2.32×` test lines). Across all `20` pairs, Candidate cost `$198.84` (`$197.70` in the Table 11 phase estimate; `290` sessions, `10,901` tool calls) vs. Baseline `$25.93` (`79` sessions, `2,891` tool calls).
 - **Independent test fault detection (`H1`) & fail-safe (`H5`):** Candidate cross-tests found **0** confirmed defects in Baseline PRs (`independent_test_defects = 0`). Conversely, a Baseline unit test caught **1** regression in Candidate's `T17` PR (`FILTER_VALIDATE_INT` rejecting valid leading-zero numeric string IDs `'0010'`). Neither arm held a net fail-safe advantage on unexpected inputs (`H5`: `advantage_pairs = 0`).
 - **Decisions:** Keep `thirdshift`'s single-agent Ticket run. Evaluate 3 bounded additions individually: (1) automated `tests_on_base` verification, (2) a single parallel non-OpenAI code review pass capped at 1 review-and-fix round, and (3) explicit test-proportionality and no-test-helper-spiral prompt rules.
 
@@ -65,7 +65,7 @@ Governing finding:
 | `6-LLM` panel (`all 6`) | `5–1–5` (`11` deliv.) / `11–1–5` (`17` all) | `1` win (`T10`) |
 | `5-LLM` (`-astra`, OpenAI excluded) | `8–1–2` (`11` deliv.) | `1` win (`T10`) |
 | `4-LLM` (`-family`, neither Anthropic/OpenAI) | `5–0–6` (`11` deliv.) | `0` wins |
-| Median cost (17 primary; paired ratio `4.62×`) | `$1.27` (`$22.50` / 17; `$25.93` / 20) | `$5.46` (`$177.07` / 17; `$199.13` / 20) |
+| Median cost (17 primary; paired ratio `4.62×`) | `$1.27` (`$22.50` / 17; `$25.93` / 20) | `$5.46` (`$177.07` / 17; `$198.84` / 20) |
 | Median time (17 primary; paired ratio `3.28×`) | `18.9m` (`311.4m` / 17; about `357.5m` / 20 from rounded trial rows) | `55.1m` (`1,686.7m` / 17; about `1,872.9m` / 20 from rounded trial rows) |
 | Median test / prod lines (11 delivered) | `163` / `67` (`2.64×`) | `454` / `56` (`10.10×`; paired test ratio `2.32×`) |
 | Repeat self-consistency (`3` repeat tasks) | `2/3` delivery outcome; `2/2` human call | `3/3` delivery outcome; `1/2` 6-LLM panel |
@@ -91,7 +91,7 @@ Governing finding:
 
 ## Where the time and cost went
 
-20-pair phase breakdown (Candidate `$197.70` tracked across phases, `290` sessions, `2,958.7m`, `10,901` tool calls vs. Baseline `$25.93`, `79` sessions, `334.4m`, `2,891` tool calls):
+20-pair phase breakdown (costs are estimates that re-price each session's traced tokens, so the Candidate phases total `$197.70`, within 0.6% of its recorded `$198.84`; Candidate `290` sessions, `2,958.7m`, `10,901` tool calls vs. Baseline `$25.93`, `79` sessions, `334.4m`, `2,891` tool calls):
 
 | Phase | Candidate sessions (verif.) | Candidate min | Candidate cost (share) | Baseline sessions | Baseline min | Baseline cost (share) |
 |---|---|---|---|---|---|---|

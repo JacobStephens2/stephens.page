@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 334" font-family="system-ui,-apple-system,'Segoe UI',sans-serif">
+  <title>What 17 replayed tasks produced under each workflow</title>
+  <desc>One agent session: 10 pull requests to merge as is, 1 needing small fixes, 6 opened but not graded. Separate agents: 2 to merge as is, 6 needing small fixes, 3 not to merge, and 6 tasks with no pull request.</desc>
+  <rect width="640" height="334" fill="#fcfdfc"/>
+  <text x="20" y="36" font-size="21" font-weight="700" fill="#111714">What 17 replayed tasks produced</text>
+  <text x="20" y="60" font-size="15" fill="#4a5750">Number of tasks, with pull requests graded blind by the maintainer</text>
+
+  <text x="20" y="98" font-size="16" font-weight="700" fill="#111714">One agent session</text>
+  <text x="620" y="98" font-size="15" fill="#4a5750" text-anchor="end">17 pull requests</text>
+  <rect x="21.0" y="108" width="350.9" height="36" rx="4" fill="#17804a"/>
+  <text x="196.5" y="132" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+  <rect x="373.9" y="108" width="33.3" height="36" rx="4" fill="#d99a1c"/>
+  <text x="390.6" y="132" font-size="17" font-weight="700" fill="#111714" text-anchor="middle">1</text>
+  <rect x="409.2" y="108" width="209.8" height="36" rx="4" fill="#cfd8d3"/>
+  <text x="514.1" y="132" font-size="17" font-weight="700" fill="#111714" text-anchor="middle">6</text>
+
+  <text x="20" y="176" font-size="16" font-weight="700" fill="#111714">Separate planning, test, coding, and review agents</text>
+  <text x="620" y="176" font-size="15" fill="#4a5750" text-anchor="end">11 pull requests</text>
+  <rect x="21.0" y="186" width="68.6" height="36" rx="4" fill="#17804a"/>
+  <text x="55.3" y="210" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <rect x="91.6" y="186" width="209.8" height="36" rx="4" fill="#d99a1c"/>
+  <text x="196.5" y="210" font-size="17" font-weight="700" fill="#111714" text-anchor="middle">6</text>
+  <rect x="303.4" y="186" width="103.9" height="36" rx="4" fill="#b8472f"/>
+  <text x="355.3" y="210" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <rect x="410.0" y="186.75" width="208.3" height="34.5" rx="4" fill="#fcfdfc" stroke="#4a5750" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="514.1" y="210" font-size="17" font-weight="700" fill="#111714" text-anchor="middle">6</text>
+
+  <rect x="20" y="244" width="14" height="14" rx="3" fill="#17804a"/>
+  <text x="41" y="256" font-size="15" fill="#111714">Merge as is</text>
+  <rect x="150" y="244" width="14" height="14" rx="3" fill="#d99a1c"/>
+  <text x="171" y="256" font-size="15" fill="#111714">Small fixes first</text>
+  <rect x="314" y="244" width="14" height="14" rx="3" fill="#b8472f"/>
+  <text x="335" y="256" font-size="15" fill="#111714">Don&#8217;t merge</text>
+  <rect x="20" y="270" width="14" height="14" rx="3" fill="#cfd8d3"/>
+  <text x="41" y="282" font-size="15" fill="#111714">Opened, not graded*</text>
+  <rect x="214" y="270" width="14" height="14" rx="3" fill="#fcfdfc" stroke="#4a5750" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="235" y="282" font-size="15" fill="#111714">No pull request</text>
+  <text x="20" y="314" font-size="14" fill="#4a5750">* The other workflow opened no pull request to grade it against.</text>
+</svg>

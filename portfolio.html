@@ -547,7 +547,7 @@
                             <p class="portfolio-summary">An open-source Rust orchestrator that takes GitHub issues through implementation, review, and CI to pull requests, unattended.</p>
                             <div class="portfolio-block">
                                 <strong>What I built</strong>
-                                <span>A deterministic orchestration engine across seven coding-agent harnesses, dependency-aware parallel ticket execution in separate Git worktrees, standards and spec reviews, CI checks, and bounded repair loops.</span>
+                                <span>A deterministic orchestration engine across seven coding-agent harnesses, dependency-aware parallel ticket execution in separate Git worktrees, standards and spec reviews, an optional security review, CI checks, and bounded repair loops.</span>
                             </div>
                             <div class="portfolio-block">
                                 <strong>Operational boundaries</strong>
@@ -555,29 +555,33 @@
                             </div>
                             <div class="portfolio-block">
                                 <strong>Track record</strong>
-                                <span>thirdshift builds itself: as of October 12, 2026, 254 of its 314 merged pull requests came out of its own Runs. It has shipped 22 releases since v0.1.0 on September 25, as Linux and macOS binaries through GitHub Releases and on crates.io, with 15 ADRs recording the design.</span>
+                                <span>thirdshift builds itself: as of December 25, 2026, 992 of its 1,285 merged pull requests came out of its own Runs. It has shipped 123 releases since v0.1.0 on September 25, as Linux binaries through GitHub Releases and on crates.io, with 42 ADRs recording the design.</span>
                             </div>
                             <div class="portfolio-tags"><span class="portfolio-tag">Rust</span><span class="portfolio-tag">Agent orchestration</span><span class="portfolio-tag">GitHub</span><span class="portfolio-tag">CI/CD</span></div>
                             <div class="portfolio-links"><a href="https://thirdshift.app/" class="portfolio-link">Project</a><a href="https://github.com/JacobStephens2/thirdshift" class="portfolio-link">Source &amp; architecture</a></div>
                         </div>
                     </article>
-                    <article class="portfolio-item" id="thirdshift-review-study">
-                        <button class="image-button" type="button" data-image="screenshots/thirdshift-review-results.jpg" data-title="Reviewer study - a second look after the Spec review">
-                            <img src="screenshots/thirdshift-review-results.jpg" alt="Reviewer study results chart comparing Codex and fresh Claude findings after a whole-feature review" class="portfolio-image portfolio-image--contain">
+                    <article class="portfolio-item" id="agent-workflow-study">
+                        <button class="image-button" type="button" data-image="screenshots/agent-workflow-study.svg" data-title="What 17 replayed tasks produced under each workflow">
+                            <img src="screenshots/agent-workflow-study.svg" alt="Bar chart of 17 replayed tasks. One agent session opened 17 pull requests: 10 to merge as is, 1 needing small fixes, 6 not graded. Separate agents opened 11: 2 to merge as is, 6 needing small fixes, 3 not to merge." class="portfolio-image portfolio-image--contain">
                         </button>
                         <div class="portfolio-content">
-                            <h3 class="portfolio-title">Testing the factory's reviewers</h3>
-                            <p class="portfolio-summary">183 replayed code-review sessions investigating where an additional reviewer helps an unattended software factory.</p>
+                            <h3 class="portfolio-title">One coding agent, or a team of them?</h3>
+                            <p class="portfolio-summary">A preregistered, blind-graded experiment on 17 replayed production tasks: one agent session taking a ticket from failing test to pull request, against separate agents for planning, tests, coding, and review.</p>
                             <div class="portfolio-block">
                                 <strong>Evaluation design</strong>
-                                <span>Compared a second model family with fresh sessions of the same model across four checkpoints, using predefined acceptance bars and historical code snapshots.</span>
+                                <span>Each task ran both ways from the same starting commit, with three repeats, for 20 pairs in all. I graded the pull requests without knowing which workflow wrote them, alongside graders from six model families. I also build thirdshift, which ran both workflows, and the paper says so.</span>
+                            </div>
+                            <div class="portfolio-block">
+                                <strong>What I found</strong>
+                                <span>The single session opened a pull request on all 17 tasks; the separate agents on 11. Of the 11 tasks where both did, I would have merged 10 of the single session's as they stood, against 2. The separate agents cost a median 4.6 times as much and took 3.3 times as long.</span>
                             </div>
                             <div class="portfolio-block">
                                 <strong>What changed</strong>
-                                <span>The results favored a second look after a whole feature was assembled over adding another review inside every run. Published the controls, model-based grading limitations, and the engineering decisions alongside the results.</span>
+                                <span>Educational Travel Adventures kept the single session. I am testing only small additions to it, such as checking that new tests fail on the unpatched code. An earlier study of 183 replayed review sessions favored a second look after a whole feature was assembled over another review inside every run.</span>
                             </div>
-                            <div class="portfolio-tags"><span class="portfolio-tag">Agent evaluation</span><span class="portfolio-tag">Code review</span><span class="portfolio-tag">Experimental design</span></div>
-                            <div class="portfolio-links"><a href="/blog/fresh-eyes-beat-a-second-family/paper/" class="portfolio-link">Read the study</a><a href="https://github.com/JacobStephens2/thirdshift/blob/main/docs/research/second-opinion-replays.md" class="portfolio-link">Research notes</a></div>
+                            <div class="portfolio-tags"><span class="portfolio-tag">Agent evaluation</span><span class="portfolio-tag">Experimental design</span><span class="portfolio-tag">Test-driven development</span><span class="portfolio-tag">Code review</span></div>
+                            <div class="portfolio-links"><a href="/blog/maker-checker-tdd-vs-single-agent-ticket-run/" class="portfolio-link">Read the paper</a><a href="/blog/one-mind-to-build-one-blind-mind-to-break/" class="portfolio-link">Essay on both studies</a><a href="/blog/fresh-eyes-beat-a-second-family/paper/" class="portfolio-link">Reviewer study</a></div>
                         </div>
                     </article>
                     <article class="portfolio-item" id="vaulted-agent">
@@ -589,7 +593,7 @@
                             <p class="portfolio-summary">An open-source Rust launcher (<code>va</code>) that resolves vault secrets into a coding agent's own process, so Claude Code, Codex, Grok, Kimi Code, Antigravity, and Muse Code get real credentials without a pile of <code>.env</code> files on disk.</p>
                             <div class="portfolio-block">
                                 <strong>What I built</strong>
-                                <span>One launch path for every agent: scrub the environment, resolve a per-agent manifest from 1Password, Bitwarden Secrets Manager, pass, or sops, drop the vault token, then exec the agent. Manifests hold references rather than secrets, so a diff shows exactly which credentials an agent gained or lost. Optional prompt auth keeps even the vault's manager token off disk, and <code>va run</code> gives one-shot tools the same path. 32 releases through v0.4.25, for macOS and Linux.</span>
+                                <span>One launch path for every agent: scrub the environment, resolve a per-agent manifest from 1Password, Bitwarden Secrets Manager, pass, or sops, drop the vault token, then exec the agent. Manifests hold references rather than secrets, so a diff shows exactly which credentials an agent gained or lost. Optional prompt auth keeps even the vault's manager token off disk, and <code>va run</code> gives one-shot tools the same path. 33 releases through v0.4.26, for macOS and Linux.</span>
                             </div>
                             <div class="portfolio-block">
                                 <strong>Operational boundaries</strong>
@@ -637,7 +641,7 @@
                             </div>
                             <div class="portfolio-block" id="webhook-auth">
                                 <strong>Webhook Authentication</strong>
-                                <span>Webhook authentication spans senders and receivers: the payment processor's settlement posts are signature-verified with a timing-safe comparison, Tourbot signs its outbound service-to-service webhooks, and the parent-engagement portal verifies those plus Mandrill's email-event signatures. The verifiers are extracted as <a href="https://github.com/JacobStephens2/webhook-verify" target="_blank" rel="noopener">webhook-verify</a>, with the write-up in <a href="/notes/hmac-signed-webhooks/">notes</a>.</span>
+                                <span>Webhook authentication spans senders and receivers: the payment processor's settlement posts are signature-verified with a timing-safe comparison, Tourbot signs its outbound service-to-service webhooks, and the parent-engagement portal verifies those plus Mandrill's email-event signatures. The verifiers are extracted as <a href="https://github.com/JacobStephens2/webhook-verify" target="_blank" rel="noopener">webhook-verify</a>.</span>
                             </div>
                             <div class="portfolio-tags">
                                 <span class="portfolio-tag">PHP</span>
@@ -683,7 +687,7 @@
                                 <span class="portfolio-tag">AI Agents</span>
                             </div>
                             <div class="portfolio-links">
-                                <a href="https://stephens.page/notes/human-in-the-loop-ai-agents/" class="portfolio-link" target="_blank" rel="noopener">Pattern write-up &rarr;</a>
+                                <a href="/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/" class="portfolio-link" target="_blank" rel="noopener">Pattern write-up &rarr;</a>
                                 <a href="https://github.com/Educational-Travel-Adventures" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Organization</a>
                             </div>
                         </div>
@@ -718,7 +722,7 @@
                                 <span class="portfolio-tag">AI Agents</span>
                             </div>
                             <div class="portfolio-links">
-                                <a href="https://stephens.page/notes/human-in-the-loop-ai-agents/" class="portfolio-link" target="_blank" rel="noopener">The boundary pattern it runs inside &rarr;</a>
+                                <a href="/blog/human-in-the-loop-ai-agents-for-legacy-business-systems/" class="portfolio-link" target="_blank" rel="noopener">The boundary pattern it runs inside &rarr;</a>
                             </div>
                         </div>
                     </article>
@@ -1124,7 +1128,7 @@
                             </div>
                             <div class="portfolio-links">
                                 <a href="https://coachscall.org" class="portfolio-link" target="_blank" rel="noreferrer">Visit Site</a>
-                                <a href="https://github.com/JacobStephens2/coachs-call-website" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+                                <a href="https://github.com/JacobStephens2/coachscall.org" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
                             </div>
                         </div>
                     </article>
@@ -1520,7 +1524,6 @@
                                 <span class="portfolio-tag">AI Tooling</span>
                             </div>
                             <div class="portfolio-links">
-                                <a href="https://magisterium.stephens.page/" class="portfolio-link" target="_blank" rel="noreferrer">Visit Site</a>
                                 <a href="https://github.com/JacobStephens2/magisterium-mcp-server" class="portfolio-link" target="_blank" rel="noreferrer"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" style="vertical-align:-2px;margin-right:0.3em"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
                             </div>
                         </div>

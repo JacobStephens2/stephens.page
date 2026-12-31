@@ -12,13 +12,13 @@ Also hosted: https://vaultedagent.com/AGENTS.md
 
 Glossary for domain terms (harness, manifest, backend, …): [CONTEXT.md](CONTEXT.md).
 
-Current release pin (product install): **v0.4.26**
+Current release pin (product install): **v0.4.27**
 
 ```bash
 curl -fsSL https://vaultedagent.com/install.sh | bash
 # pin:
-VAULTED_AGENT_VERSION=v0.4.26 curl -fsSL https://vaultedagent.com/install.sh | bash
-vaulted-agent version   # expect 0.4.26 (git stamp may appear in parentheses)
+VAULTED_AGENT_VERSION=v0.4.27 curl -fsSL https://vaultedagent.com/install.sh | bash
+vaulted-agent version   # expect 0.4.27 (git stamp may appear in parentheses)
 ```
 
 ## What you must not do
@@ -34,6 +34,10 @@ vaulted-agent version   # expect 0.4.26 (git stamp may appear in parentheses)
    `service_user`. Read the error; run `va doctor`.
 5. **Do not use `-m` under a `*-conductor` symlink.** It is refused on purpose
    (fixed entitlement = one harness → one credential set).
+6. **Do not use `-m` to point a plainfile or sops Harness at another file
+   when a Service user is set and `run` is refused.** The override does not
+   change the Backend, and it is rejected before that Manifest is resolved. A
+   refs-backend Harness (bitwarden, onepassword, pass) can still take `-m`.
 
 ## Ubiquitous language (short)
 
@@ -81,7 +85,7 @@ elevated launches always read the machine config dir).
 | Interactive install-time config | `va setup` (the installer asks its own questions, then calls `auth-mode`, `setup <backend> --wire-only` and `setup <backend> --set-token`) |
 | Wire day-one Harnesses to a Backend, no token | `sudo va setup bitwarden --wire-only` (also `onepassword`, `pass`; `sops` records `default_backend` only). Asks no questions and never touches the token |
 | Store / rotate the manager token | `printf %s "$TOKEN" \| sudo va setup bitwarden --set-token` |
-| Replace the installed launcher binary | `va update` (latest GitHub release) / `va update v0.4.26` |
+| Replace the installed launcher binary | `va update` (latest GitHub release) / `va update v0.4.27` |
 | Uninstall | `sudo va uninstall` |
 
 Launcher flags **before** the harness name: `-p` / `--prompt-auth`,
@@ -256,6 +260,11 @@ va -m readonly.env.tpl pick
 - Missing file → error **before** the agent starts.
 - stderr announces the override (search scrollback for `launching with manifest`).
 - **Refused** under `*-conductor`. Use direct `va` for `-m`.
+- On that direct path, once a Service user is set and `run` is refused, a
+  plainfile or sops Harness still rejects `-m` before the named Manifest is
+  resolved. The override does not change the Backend. A refs-backend Harness
+  (bitwarden, onepassword, pass) still accepts `-m`. `allow_run = yes`
+  restores it, because `run -m` is allowed then.
 - With `service_user`, sudoers must match the line as typed (flags before harness
   name). Prefer conductor links for delegated grants, or extend sudoers.
 - `va -m x pick` hops after the menu as `va -m x <chosen>`, so sudoers needs
@@ -276,6 +285,7 @@ Interpret carefully:
 | `op.env: missing` | File really absent (or not a file) |
 | `op.env: unreadable` (`… exists but cannot be read as …`) | Present but EACCES - often need `service_user` or group/ACL, **not** a paste of the vault SA token |
 | `op.env: malformed` / `… is malformed (line N: …)` | The token file is there but a line does not parse, so it holds no usable token. Launches fail closed (no paste prompt), `setup` refuses it and `doctor` counts it as an error. Not a permissions fault: rewrite it with `printf %s "$TOKEN" \| sudo va setup <backend> --set-token` |
+| `BWS_ACCESS_TOKEN` / `OP_SERVICE_ACCOUNT_TOKEN … rejected by the vault` on launch, `refresh` or `secrets validate` | The vault rejected the Manager token: Bitwarden `invalid_client` or an explicit HTTP 401 / Unauthorized response. The message names its actual source and keeps the backend's one-line error. For a file, rotate with `printf %s "$TOKEN" \| sudo vaulted-agent setup <backend> --set-token`; for an export, unset the named variable or export a working token; for a paste, paste a working token next invocation. No automatic retry or token-file write; `doctor` stays offline |
 | `cannot enter /home/…` | `workdir=caller` + service account cannot traverse (often `setfacl -m u:<svc>:x /home/<op>`) |
 | `Failed to read project config … Permission denied` | `workdir=caller` in an operator home where agent config (e.g. `~/.codex/config.toml`) is mode 0600 — grant service account read: `setfacl -m u:<svc>:r ~/.codex/config.toml` && `setfacl -d -m u:<svc>:r ~/.codex` |
 | `op cannot parse N reference(s)` | Only **malformed `op://`** lines - plain literals (region, URL) are fine |
@@ -294,6 +304,7 @@ Interpret carefully:
 | `defaults.conf:<line>: …` / `<config dir>/defaults.conf: Permission denied` | `defaults.conf` has a value it does not recognise (or a line with no `=`), or exists but cannot be read by the launch account. Fails closed: nothing falls back to built-in values. Fix a typo'd `auth_mode` with `va auth-mode file\|prompt`; otherwise edit the named line, or fix the file's mode/owner. `va doctor` still runs and reports it |
 | Legacy `*_ADD_MORE_*` names | Old 1Password refresh naming; still works; next refresh renames - see MIGRATION.md |
 | `run is disabled while service_user=…` | Expected; set `allow_run = yes` only if you intend that grant |
+| `-m is refused on plainfile harness …` / `-m is refused on sops harness …` | Service user is set, `run` is refused, and the Harness Backend is plainfile or sops. The override names a file of secret values and does not change the Backend, so it is rejected before that file is resolved. Point the Harness at a refs Backend (bitwarden, onepassword, pass), or set `allow_run = yes` only if you intend the caller to choose that file |
 | `no manager token yet and no terminal to paste one` | `setup` with `auth_mode=file` and nothing to capture; pipe it with `--set-token`, export the token, or `va auth-mode prompt` |
 | `--set-token: … rejected by the vault` | Token verified live before write; nothing was stored. Check you pasted a Machine Account access token / service-account token |
 | `exported OP_SERVICE_ACCOUNT_TOKEN rejected by the vault` / `… in <file> rejected by the vault` on `setup` | `setup` verifies an exported or on-disk token too; nothing was written and the token file is unchanged. Unset or fix the export; rotate the file with `printf %s "$TOKEN" \| sudo va setup <backend> --set-token` |
